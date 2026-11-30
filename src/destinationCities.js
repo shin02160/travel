@@ -1,5 +1,10 @@
 export const INFO_CATEGORIES = ['지역 특징', '주요 교통', '주의사항', '여행 팁'];
 
+export function hasWeatherCoordinates(city) {
+  return Number.isFinite(city?.latitude) && Math.abs(city.latitude) <= 90 &&
+    Number.isFinite(city?.longitude) && Math.abs(city.longitude) <= 180;
+}
+
 export function validZone(zone) {
   if (typeof zone !== 'string' || (zone !== 'UTC' && !/^(?:[A-Za-z_]+\/)+[A-Za-z0-9_+-]+$/.test(zone))) return false;
   try {

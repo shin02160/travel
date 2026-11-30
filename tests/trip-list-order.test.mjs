@@ -14,7 +14,16 @@ test('active trips lead, planned trips sort by departure, and finished trips sta
     trip('same-date', '준비중', '2026-12-04'),
   ];
   assert.deepEqual(sortTripList(trips).map(trip => trip.id), [
-    'active', 'earlier', 'same-date', 'later', 'unknown-date', 'finished', 'canceled',
+    'active', 'earlier', 'same-date', 'later', 'unknown-date', 'canceled', 'finished',
   ]);
   assert.equal(trips[0].id, 'finished');
+});
+
+test('completed, ended and canceled trips sort by departure descending, with missing dates last', () => {
+  const trip = (id, status, dates) => ({ id, fields: { 상태: status, 여행기간: dates } });
+  const trips = [trip('invalid', '완료', '2026-02-30'), trip('older', '종료', '2025-11-01'),
+    trip('latest', '완료', '2026-11-21 ~ 2026-11-22'), trip('equal', '취소', '2026-11-21'),
+    trip('middle', '취소', '2026-10-16'), trip('missing', '완료', null)];
+  assert.deepEqual(sortTripList(trips).map(t => t.id), ['latest', 'equal', 'middle', 'older', 'invalid', 'missing']);
+  assert.equal(trips[0].id, 'invalid');
 });

@@ -28,9 +28,11 @@ export function normalizeCities(pages) {
     const zone = propertyValue(p.시간대)?.trim();
     const latitude = p.위도?.type === 'number' ? p.위도.number : null;
     const longitude = p.경도?.type === 'number' ? p.경도.number : null;
+    const emptyCoordinate = property => !property || (property.type === 'number' && property.number === null);
+    const coordinatesMissing = emptyCoordinate(p.위도) && emptyCoordinate(p.경도);
     if (!name || !/^[A-Z]{2}$/.test(countryCode ?? '') || !validZone(zone) ||
-        !Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
-        !Number.isFinite(longitude) || Math.abs(longitude) > 180) throw new CityError('city_data_invalid');
+        (!coordinatesMissing && (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+        !Number.isFinite(longitude) || Math.abs(longitude) > 180))) throw new CityError('city_data_invalid');
     cities.push({ id, notionId: page.id, name, countryCode, zone, latitude, longitude });
   }
   return cities;

@@ -93,6 +93,27 @@ test('schedule cities and trip default resolve only inside the authenticated tri
   assert.equal(publicList.body.trips[0].defaultCity, undefined);
 });
 
+test('an unrelated coordinate-less city does not erase trip calendar zone or deadline metadata', async () => {
+  const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource };
+  const empty = structuredClone(cityFixtures[0]);
+  empty.properties.위도.number = null; empty.properties.경도.number = null;
+  const fixtureTrip = { ...trip, properties: { ...trip.properties, 도시: relation(empty.id) } };
+  const check = row('checklist', { '할 일': title('준비 확인'), 여행: relation(tripId),
+    기한: { type: 'date', date: { start: '2026-12-04' } } });
+  const fetcher = async url => {
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(fixtureTrip);
+    if (url.endsWith(`/data_sources/${citySource}/query`)) return cityList([empty, ...cityFixtures.slice(1)]);
+    if (url.endsWith(`/data_sources/${sources.trips}/query`)) return list([fixtureTrip]);
+    return list(url.endsWith(`/data_sources/${sources.checklist}/query`) ? [check] : []);
+  };
+  const result = await request(path, fetcher, { config, headers: { cookie } });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.trip.citiesError, null);
+  assert.equal(result.body.trip.calendarZone, 'Asia/Seoul');
+  assert.equal(result.body.sections.checklist[0].deadline.start, '2026-12-04');
+  assert.equal((await request('/api/trips', fetcher, { config })).body.trips[0].calendarZone, 'Asia/Seoul');
+});
+
 test('protected details read dynamic cities, public summaries expose only calendar zone, and empty domestic guides succeed', async () => {
   const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource, NOTION_TRAVEL_INFO_SOURCE_ID: randomUUID() };
   const fixtureTrip = { ...trip, properties: { ...trip.properties, 도시: relation(cityFixtures[0].id) } };
