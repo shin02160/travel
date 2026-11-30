@@ -18,7 +18,12 @@ export function sortTripList(trips) {
   return trips.map(trip => ({
     trip,
     group: statusOrder(trip.fields.상태),
-    start: datePart(trip.fields.여행기간) ?? '9999-99-99',
-  })).sort((a, b) => a.group - b.group || (a.group === 1 ? a.start.localeCompare(b.start) : 0))
+    start: datePart(trip.fields.여행기간),
+  })).sort((a, b) => {
+    if (a.group !== b.group) return a.group - b.group;
+    if (a.group === 0) return 0;
+    if (!a.start || !b.start) return Number(!a.start) - Number(!b.start);
+    return a.group === 2 ? b.start.localeCompare(a.start) : a.start.localeCompare(b.start);
+  })
     .map(({ trip }) => trip);
 }
