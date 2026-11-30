@@ -12,6 +12,7 @@ test('date-only deadlines include the whole local day, timed deadlines use the r
   assert.equal(deadlineState('2026-12-05', now, zone).label, '오늘 마감');
   assert.equal(deadlineState('2026-12-05T08:59+09:00', now, zone).state, 'overdue');
   assert.equal(deadlineState('2026-12-06', Date.parse('2026-12-05T16:00Z'), zone).label, '오늘 마감');
+  assert.equal(deadlineState('2026-12-04T17:00-08:00', now, zone).label, '오늘 마감');
   for (const value of ['2026-02-30', '2026-12-05junk', '2026-12-05T25:00']) assert.equal(deadlineState(value, now, zone).state, 'unknown');
   assert.equal(deadlineState('2026-12-05', now, null).state, 'unknown');
 });
@@ -39,6 +40,8 @@ test('briefing preserves route order, separates transfer and shows current-day l
   assert.equal(b.transfer.id, 'transfer');
   assert.deepEqual(b.bookings.map(x => x.id), ['hotel']);
   assert.equal(b.lodgings[0].briefing.address, '현지 주소');
+  d.sections.schedule[1].date = { start: '2026-12-05T08:30+09:00', end: '2026-12-05T09:30+09:00' };
+  assert.equal(dayBriefing(d, '2026-12-05', now).transfer.id, 'transfer');
 });
 
 test('optional booking date fields are type checked and preserve date timezone', () => {

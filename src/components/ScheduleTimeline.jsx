@@ -3,6 +3,7 @@ import { buildScheduleTimeline, groupClock, scheduleClock } from '../scheduleTim
 import { scheduleActivity } from '../scheduleIdentity.js';
 import StatusChips from './StatusChips.jsx';
 import ScheduleEventDetails from './ScheduleEventDetails.jsx';
+import ScheduleAlternatives from './ScheduleAlternatives.jsx';
 import './ScheduleTimeline.css';
 
 const ICONS = { 이동: 'train', 관광: 'map', 식사: 'compass', 쇼핑: 'wallet', 공연: 'music', 숙박: 'hotel', 휴식: 'home' };
@@ -67,5 +68,6 @@ export default function ScheduleTimeline({ rows, zone, bookings = [], now, date 
       <p className="schedule-stop-note">추가 기록 · 방문 사이의 위치 미확정</p>
       <ol className="schedule-stop-list">{day.unplaced.map(entry => <Connection key={entry.id} entry={entry} bookings={bookings} zone={zone} />)}</ol>
     </div>}
+    <ScheduleAlternatives candidates={day.candidates} rows={rows} bookings={bookings} zone={zone} />
   </section>)}</div>;
 }

@@ -26,7 +26,9 @@ export function buildScheduleTimeline(rows, options = {}, query = '') {
   const dates = [...new Set(route.rows.map(row => row.date))];
   for (const date of dates) {
     const groups = route.visitGroups.filter(group => group.date === date);
-    const sources = route.rows.filter(row => row.date === date && !row.groupId);
+    const sources = route.rows.filter(row => row.date === date && !row.groupId && row.kind !== 'candidate');
+    const candidates = route.rows.filter(row => row.date === date && row.kind === 'candidate' && (!search || scheduleMatches(row.row, search)))
+      .toSorted((a, b) => (a.row.routeOrder ?? Infinity) - (b.row.routeOrder ?? Infinity) || a.id.localeCompare(b.id));
     const transfers = route.transfers.filter(row => row.date === date);
     const entries = groups.map(group => ({ type: 'visit', id: group.id, group, after: [] }));
     const loose = [];
@@ -46,7 +48,7 @@ export function buildScheduleTimeline(rows, options = {}, query = '') {
       entry.after.some(item => matches(item.source.row)) || transfers.some(item => item.resolved && item.toId === entry.id && matches(item.row)));
     const visible = visibleGroups.flatMap(entry => [entry, ...entry.after.filter(item => matches(item.source.row))]);
     const unplaced = loose.filter(entry => matches(entry.source.row));
-    if (visible.length || unplaced.length) days.push({ date, entries: visible, unplaced,
+    if (visible.length || unplaced.length || candidates.length) days.push({ date, entries: visible, unplaced, candidates,
       warnings: route.warnings.filter(warning => warning.date === date),
       planned: groups.some(group => group.planned) });
   }

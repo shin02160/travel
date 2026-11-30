@@ -10,6 +10,12 @@
 .travel-planning-deadline[data-state="soon"] { color: var(--status-warning-text); }
 .travel-preparation summary { min-height: 44px; align-content: center; cursor: pointer; }
 .travel-day-briefing { margin-top: 16px; }
+.travel-alternatives { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.travel-alternatives summary { cursor: pointer; min-height: 44px; align-content: center; }
+.travel-offline-export { margin-bottom: 16px; }
+.travel-offline-export summary { min-height: 44px; align-content: center; cursor: pointer; }
+.travel-offline-export label { display: flex; align-items: center; gap: 10px; margin-block: 12px; cursor: pointer; min-height: 44px; }
+.travel-reader .travel-offline-export input { flex-shrink: 0; width: 20px; height: 20px; min-width: 20px; min-height: 20px; accent-color: var(--primary); }
 .travel-day-briefing h4 { margin-top: 12px; }
 .travel-briefing-lodging { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--border); }
 .travel-planning-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
