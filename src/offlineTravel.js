@@ -1,6 +1,7 @@
 import { buildScheduleTimeline, groupClock, scheduleClock } from './scheduleTimelineModel.js';
 import { tripCalendar } from './todaySchedule.js';
 import { formatDateTime } from './dateDisplay.js';
+import { scheduleTimeZone } from './scheduleTimeZone.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const line = (name, value) => value === null || value === undefined || value === '' ? '' : `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`;
@@ -16,8 +17,9 @@ export function renderOfflineTravel(data, { savedAt = Date.now(), lastRead } = {
   const bookings = data.sections.bookings ?? [];
   const info = row => {
     const v = row.visitInfo ?? {};
+    const timezone = scheduleTimeZone(row, zone);
     const related = bookings.filter(b => row.bookingIds?.includes(b.id)).map(b => b.title).join(' · ');
-    return `<dl>${line('일시', formatDateTime(row.fields.일시))}${line('활동', row.activity)}${line('장소·주소', row.fields.장소)}${line('상태', row.fields.진행상태)}${line('시간대', row.date?.timeZone ?? zone)}${line('영업시간', v.hours)}${line('휴무일', v.closed)}${line('예상 비용', v.cost)}${line('이동수단', v.transport)}${line('소요시간', v.duration)}${line('정보 확인일', v.checkedAt?.start)}${line('메모', row.note)}${line('관련 예약', related)}</dl>`;
+    return `<dl>${line('일시', formatDateTime(row.fields.일시))}${line('활동', row.activity)}${line('장소·주소', row.fields.장소)}${line('상태', row.fields.진행상태)}${line('시간대', timezone.label)}${line('시간대 기준', timezone.source)}${line('시간대 안내', timezone.notice)}${line('영업시간', v.hours)}${line('휴무일', v.closed)}${line('예상 비용', v.cost)}${line('이동수단', v.transport)}${line('소요시간', v.duration)}${line('정보 확인일', v.checkedAt?.start)}${line('메모', row.note)}${line('관련 예약', related)}</dl>`;
   };
   const record = entry => `<article class="connection"><h4>${escape(scheduleClock(entry.source))} · ${escape(entry.source.row.title)}</h4>${info(entry.source.row)}</article>`;
   const alternative = ({ row }) => {

@@ -64,7 +64,7 @@ export function dayBriefing(data, day, now) {
   const visits = route.visitGroups.filter(group => group.activities.some(row => !ENDED.has(row.fields.진행상태)));
   const next = day === today ? visits.find(group => group.events.some(event => event.stamp !== null && event.stamp >= now)) ?? null : visits[0] ?? null;
   const transfer = day === today ? timed.find(item => item.kind === 'transfer' && !ENDED.has(item.row.fields.진행상태) &&
-    (item.stamp >= now || (item.stamp <= now && item.end && eventStamp(item.end, item.row.date?.timeZone ?? zone) > now)))
+    (item.stamp >= now || (item.stamp <= now && item.end && eventStamp(item.end, item.zone) > now)))
     : timed.find(item => item.kind === 'transfer') ?? active.find(item => item.kind === 'transfer');
   const related = new Set(active.flatMap(item => item.row.bookingIds ?? []));
   const bookings = (data.sections.bookings ?? []).filter(row => row.fields.예약상태 !== '취소' && (bookingOnDay(row, day) || related.has(row.id)));

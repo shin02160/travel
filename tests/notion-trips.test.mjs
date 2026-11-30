@@ -65,6 +65,34 @@ const cookie = auth.headers['Set-Cookie'].split(';')[0];
 const expiresAt = Number(cookie.split('=')[1].split('.')[0]);
 const read = (url, fetcher) => request(url, fetcher, { headers: { cookie } });
 
+test('schedule cities and trip default resolve only inside the authenticated trip city relation', async () => {
+  const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource };
+  const fixtureTrip = { ...trip, properties: { ...trip.properties,
+    도시: relation(cityFixtures[0].id, cityFixtures[2].id), '기본 도시': relation(cityFixtures[2].id) } };
+  const schedule = [row('schedule', { 일정명: title('국내 출발'), 여행: relation(tripId), 도시: relation(cityFixtures[0].id),
+    일시: { type: 'date', date: { start: '2026-12-05T09:00', time_zone: 'Asia/Seoul' } } }),
+  row('schedule', { 일정명: title('다른 여행 도시'), 여행: relation(tripId), 도시: relation(cityFixtures[1].id) }),
+  row('schedule', { 일정명: title('관계 잘림'), 여행: relation(tripId), 도시: { ...relation(cityFixtures[0].id), has_more: true } })];
+  const fetcher = async url => {
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(fixtureTrip);
+    if (url.endsWith(`/data_sources/${citySource}/query`)) return cityList(cityFixtures);
+    if (url.endsWith(`/data_sources/${sources.trips}/query`)) return list([fixtureTrip]);
+    return list(url.endsWith(`/data_sources/${sources.schedule}/query`) ? schedule : []);
+  };
+  const result = await request(path, fetcher, { config, headers: { cookie } });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.trip.calendarZone, 'Asia/Macau');
+  const [domestic, foreign, partial] = result.body.sections.schedule;
+  assert.equal(domestic.city.zone, 'Asia/Seoul');
+  assert.equal(domestic.date.timeZone, 'Asia/Seoul');
+  assert.equal(foreign.city, null); assert.ok(foreign.cityIssue);
+  assert.equal(partial.city, null); assert.ok(partial.cityIssue);
+  for (const city of cityFixtures) assert.equal(JSON.stringify(result.body).includes(city.id), false);
+  const publicList = await request('/api/trips', fetcher, { config });
+  assert.equal(publicList.body.trips[0].calendarZone, 'Asia/Macau');
+  assert.equal(publicList.body.trips[0].defaultCity, undefined);
+});
+
 test('protected details read dynamic cities, public summaries expose only calendar zone, and empty domestic guides succeed', async () => {
   const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource, NOTION_TRAVEL_INFO_SOURCE_ID: randomUUID() };
   const fixtureTrip = { ...trip, properties: { ...trip.properties, 도시: relation(cityFixtures[0].id) } };
