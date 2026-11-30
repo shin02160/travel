@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { chooseTrips, datePart, tripCalendar } from '../todaySchedule.js';
 import { scheduleMatches } from '../scheduleIdentity.js';
@@ -20,6 +20,8 @@ import TravelNavigation from './TravelNavigation.jsx';
 import ExpandableText from './ExpandableText.jsx';
 import PreparationBoard from './PreparationBoard.jsx';
 import OfflineSummaryExport from './OfflineSummaryExport.jsx';
+import RecordCard from './RecordCard.jsx';
+import RecordFilters from './RecordFilters.jsx';
 import './NotionTravel.css';
 
 const ScheduleRouteMap = lazy(() => import('./ScheduleRouteMap.jsx'));
@@ -220,22 +222,26 @@ function Overview({ data, onSelectTab, now, onOpenRecord, lastRead }) {
   const bookings = sections.bookings.toSorted(compareBookingUseDate);
   const bookingPreview = bookings.slice(0, 3);
   return (
-    <section aria-label="개요">
+    <section className="travel-overview" aria-label="개요">
       <PreparationBoard data={data} now={now} onOpen={onOpenRecord} />
-      <OfflineSummaryExport key={lastRead} data={data} lastRead={lastRead} />
+      <section className="travel-overview-section" aria-label="이동과 숙소"><h2>이동·숙소</h2>
       <div className="travel-card-grid travel-overview-bookings">
         <OverviewBookings bookings={overviewTransport(sections)} />
         <OverviewBookings lodging bookings={bookings.filter(booking => booking.fields.예약유형 === '숙소')} />
       </div>
-      <div className="travel-kpis" aria-label="예산 요약">
+      </section>
+      <section className="travel-overview-section" aria-label="예산 요약"><h2>예산</h2>
+      <dl className="travel-kpis">
         {BUDGET_FIELDS.map(label => (
-          <div className="travel-reader-card" key={label}>
-            <span>{label}</span>
-            <strong>{typeof fields[label] === 'number' ? `₩${fields[label].toLocaleString('ko-KR')}` : '—'}</strong>
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{typeof fields[label] === 'number' ? `₩${fields[label].toLocaleString('ko-KR')}` : '—'}</dd>
           </div>
         ))}
-      </div>
-      <div className="travel-card-grid">
+      </dl>
+      </section>
+      <section className="travel-overview-section" aria-label="여행 요약"><h2>여행 요약</h2>
+      <div className="travel-card-grid travel-overview-secondary">
         <article className="travel-reader-card">
           <h3>여행 정보</h3>
           <Fields fields={{ 여행지: fields.여행지, 여행기간: fields.여행기간, 상태: fields.상태, 메모 }} />
@@ -263,6 +269,10 @@ function Overview({ data, onSelectTab, now, onOpenRecord, lastRead }) {
           <button className="travel-link-button" onClick={() => onSelectTab('checklist')}>체크리스트 보기 <Mark name="arrowRight" /></button>
         </article>
       </div>
+      </section>
+      <section className="travel-overview-section travel-overview-tools" aria-label="여행 도구"><h2>여행 도구</h2>
+        <OfflineSummaryExport key={lastRead} data={data} lastRead={lastRead} />
+      </section>
     </section>
   );
 }
@@ -333,40 +343,14 @@ function RecordDetails({ tripId, itemId, section }) {
   );
 }
 
-function RecordCard({ row, tab, tripId, statusFields, open, onToggle }) {
-  const bodyId = useId();
-  const expandable = tab === 'bookings' || tab === 'checklist' || tab === 'shopping';
-  const complete = expandable && row.fields.상태 === '완료';
-  const statuses = Object.fromEntries(statusFields.map(field => [field, settlementLabel(row.fields[field])]));
-
-  return (
-    <li id={`record-${row.id}`} tabIndex={-1} className={`travel-reader-card${complete ? ' travel-complete' : ''}`}>
-      <div className="travel-item-heading">
-        <h3>
-          {expandable ? (
-            <button className="travel-item-toggle" type="button" aria-expanded={open} aria-controls={bodyId}
-              onClick={onToggle}>
-              <Mark name={TAB_ICONS[tab]} /><span>{row.title}</span><Mark name="chevronDown" size={16} />
-            </button>
-          ) : <><Mark name={TAB_ICONS[tab]} /><span>{row.title}</span></>}
-        </h3>
-        <StatusChips statuses={statuses} />
-      </div>
-      <Fields fields={row.fields} />
-      {expandable && <div id={bodyId} className="travel-item-body" hidden={!open}>
-        {open && <RecordDetails tripId={tripId} itemId={row.id} section={row.sourceSection ?? tab} />}
-      </div>}
-    </li>
-  );
-}
-
 function RecordList({ rows, tab, tripId, opened, onToggle }) {
   const statusFields = STATUS_FIELDS[tab] ?? [];
   return (
-    <ul className="travel-card-grid travel-reader-list">
+    <ul className="travel-card-grid travel-reader-list travel-record-list">
       {rows.map(row => {
         const itemKey = `${row.sourceSection ?? tab}:${row.id}`;
-        return <RecordCard key={row.id} row={row} tab={tab} tripId={tripId} statusFields={statusFields}
+        return <RecordCard key={row.id} row={row} tab={tab} icon={TAB_ICONS[tab]} statusFields={statusFields} fieldsComponent={Fields}
+          renderDetails={item => <RecordDetails tripId={tripId} itemId={item.id} section={item.sourceSection ?? tab} />}
           open={opened.includes(itemKey)} onToggle={() => onToggle(itemKey)} />;
       })}
     </ul>
@@ -528,31 +512,9 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
                   <button type="button" onClick={() => openExpenseHistory()}>통계 범위 해제</button>
                 </div>
               )}
-              {categories.length > 0 && (
-                <div role="group" aria-label={`${filterField} 필터`} className="travel-reader-chips">
-                  <button type="button" aria-pressed={category === null} onClick={() => setFilter({ category: null })}>전체</button>
-                  {categories.map(option => (
-                    <button key={option} type="button" aria-pressed={category === option} onClick={() => setFilter({ category: option })}>
-                      {option}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {costTypes.length > 0 && (
-                <div role="group" aria-label="비용구분 필터" className="travel-reader-chips">
-                  <span className="travel-reader-chip-label">비용구분</span>
-                  <button type="button" aria-pressed={costType === null} onClick={() => setFilter({ costType: null })}>전체</button>
-                  {costTypes.map(option => (
-                    <button key={option} type="button" aria-pressed={costType === option}
-                      onClick={() => setFilter({ costType: option })}>{option}</button>
-                  ))}
-                </div>
-              )}
-              {!shoppingUnconfigured && !showRoute && (
-                <label className="travel-reader-filter">
-                  <Mark name="search" /><input type="search" aria-label={tab === 'schedule' ? '장소·활동 검색' : '제목 검색'} placeholder={tab === 'schedule' ? '장소·활동 검색' : '제목 검색'} value={query} onChange={event => setFilter({ query: event.target.value })} />
-                </label>
-              )}
+              {!shoppingUnconfigured && !showRoute && <RecordFilters key={tab} query={query} category={category} costType={isExpenses ? costType : null}
+                categories={categories} costTypes={costTypes} filterField={filterField} schedule={tab === 'schedule'}
+                total={historyItems.length} count={rows.length} onChange={setFilter} onReset={() => setFilter({ query: '', category: null, costType: null })} />}
               {shoppingUnconfigured && <p className="travel-empty">쇼핑 리스트가 아직 연결되지 않았습니다.</p>}
               {!shoppingUnconfigured && !showRoute && tab !== 'schedule' && rows.length === 0 && <p className="travel-empty">{search || category !== null || (isExpenses && costType !== null)
                 ? '조건에 맞는 항목이 없습니다.' : '등록된 항목이 없습니다.'}</p>}
