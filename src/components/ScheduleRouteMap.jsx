@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildRouteModel, initialRouteDate } from '../routeMapModel.js';
 import { tripCalendar } from '../todaySchedule.js';
 import RouteCanvas from './RouteCanvas.jsx';
@@ -7,7 +7,7 @@ import ScheduleAlternatives from './ScheduleAlternatives.jsx';
 import { scheduleActivity } from '../scheduleIdentity.js';
 import './ScheduleRouteMap.css';
 
-export default function ScheduleRouteMap({ trip, rows, bookings = [], now, selectedDate, onDateChange }) {
+export default function ScheduleRouteMap({ trip, rows, bookings = [], now, selectedDate, onDateChange, showDateChoices = true }) {
   const calendar = tripCalendar(trip, now);
   const start = calendar.start ? String(calendar.start) : null;
   const end = calendar.end ? String(calendar.end) : null;
@@ -19,13 +19,18 @@ export default function ScheduleRouteMap({ trip, rows, bookings = [], now, selec
   const model = useMemo(() => date === 'all' ? all : buildRouteModel(rows, { date, start, end, zone }), [all, rows, date, start, end, zone]);
   const [selectedId, setSelectedId] = useState(null);
   const selected = model.visitGroups.find(group => group.id === selectedId);
+  const listRef = useRef(null);
+  const selectedKey = selected?.id;
+  useEffect(() => {
+    if (selectedKey) listRef.current?.querySelector(`[data-group-id="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selectedKey]);
   const legendDates = (date === 'all' ? all.dates.filter(day => model.rows.some(row => row.date === day)) : [date]).filter(Boolean);
 
   return <div className="schedule-route-map">
-    <div className="route-date-choices" role="group" aria-label="동선 날짜 선택">
+    {showDateChoices && <div className="route-date-choices" role="group" aria-label="동선 날짜 선택">
       <button type="button" aria-pressed={date === 'all'} onClick={() => onDateChange('all')}>전체</button>
       {all.dates.map(day => <button key={day} type="button" aria-pressed={date === day} onClick={() => onDateChange(day)}>{day}</button>)}
-    </div>
+    </div>}
     <p role="status">표시 {model.counts.mapped}/{model.counts.visits}곳 · 위치 미확인 {model.counts.missing}곳</p>
     <details className="route-diagnostics">
       <summary>상세 안내{model.omittedSegments.length > 0 ? ` · 연결 보류 ${model.omittedSegments.length}구간` : ''}</summary>
@@ -56,21 +61,22 @@ export default function ScheduleRouteMap({ trip, rows, bookings = [], now, selec
           : <p className="travel-empty">{model.rows.length && model.rows.every(item => item.kind === 'candidate') ? '확정된 방문 일정이 없습니다. 후보·대체안은 아래에서 확인해 주세요.' : model.rows.length ? '표시할 위치가 없습니다. Notion 일정에 확인된 WGS84 위도·경도를 등록해 주세요.' : '이 날짜에 등록된 일정이 없습니다.'}</p>}
         <p className="route-map-disclaimer">점선은 방문 순서를 나타내며 실제 이동 경로가 아닙니다.</p>
       </div>
-      <ol className="route-visit-list" aria-label="동선 방문 순서">
-        {model.visitGroups.map(item => <li className="travel-reader-card" key={item.id} data-selected={selected?.id === item.id}>
+      <ol className="route-visit-list" aria-label="동선 방문 순서" ref={listRef}>
+        {model.visitGroups.map(item => <li className="travel-reader-card" key={item.id} data-group-id={item.id} data-selected={selected?.id === item.id}>
           <button type="button" aria-pressed={selected?.id === item.id} onClick={() => setSelectedId(item.id)}>
             <span className="route-list-number" style={{ backgroundColor: item.color.fill }}>{item.number ?? '•'}</span>
             <span><small>{item.date ?? '날짜 미정'} {item.time ?? (item.reasons.includes('종일') ? '종일' : '시간 미정')}</small><strong>{item.row.title}</strong></span>
           </button>
-          <p>{item.row.fields.장소 || '장소 미입력'} · {item.row.fields.진행상태 || '상태 미입력'}</p>
+          {scheduleActivity(item.row) && <p>{scheduleActivity(item.row)}</p>}
+          <p>{item.row.fields.진행상태 || '상태 미입력'}</p>
           {item.outOfPeriod && <p className="route-row-note">여행 기간 밖 일정</p>}
           {item.reasons.length > 0 && <p className="route-row-note">{item.reasons.join(' · ')}</p>}
-          <ul className="route-group-activities" aria-label={`${item.row.title} 활동`}>
+          <details className="journey-route-activity-details"><summary>활동·상세 {item.events.length}건 보기</summary><ul className="route-group-activities" aria-label={`${item.row.title} 활동`}>
             {item.events.map(event => <li key={event.row.id}>
               <p><span className="travel-number">{event.time ?? (event.allDay ? '종일' : '시간 미정')}</span> · {scheduleActivity(event.row) ?? '활동 미입력'} · {event.row.fields.진행상태 ?? '상태 미입력'}</p>
               <ScheduleEventDetails row={event.row} bookings={bookings} />
             </li>)}
-          </ul>
+          </ul></details>
         </li>)}
       </ol>
     </div>

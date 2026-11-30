@@ -87,7 +87,10 @@ export default function RouteCanvas({ model, bookings, selectedId, onSelect }) {
       tiles.addTo(map);
       tileRef.current = tiles;
       tileTimerRef.current = setTimeout(() => setTileState(state => state === 'loading' ? 'error' : state), 12000);
-      observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+      observer = new ResizeObserver(() => {
+        map.invalidateSize({ pan: false });
+        fitRef.current?.();
+      });
       observer.observe(containerRef.current);
       setReady(true);
     } catch { if (active) setError('지도를 초기화하지 못했습니다. 아래 일정 목록이나 타임라인을 이용해 주세요.'); }

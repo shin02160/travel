@@ -18,6 +18,8 @@ export function readTripViewState(tripId, storage) {
       query: typeof filter?.query === 'string' ? filter.query : '',
       category: typeof filter?.category === 'string' ? filter.category : null,
       ...(tab === 'expenses' && { costType: typeof filter?.costType === 'string' ? filter.costType : null }),
+      ...(['checklist', 'shopping'].includes(tab) && { status: typeof filter?.status === 'string' ? filter.status : null,
+        order: filter?.order === 'incomplete' ? 'incomplete' : 'original' }),
     }];
   }));
   const period = saved?.expensePeriod;
@@ -26,6 +28,8 @@ export function readTripViewState(tripId, storage) {
     navGroups: validGroupHistory(saved?.navGroups),
     filters,
     scheduleView: saved?.scheduleView === 'map' ? 'map' : 'timeline',
+    todayView: saved?.todayView === 'map' ? 'map' : 'timeline',
+    shoppingView: saved?.shoppingView === 'collection' ? 'collection' : 'list',
     routeDate: saved?.routeDate === 'all' || (typeof saved?.routeDate === 'string' && saved.routeDate === datePart(saved.routeDate)) ? saved.routeDate : null,
     expenseView: saved?.expenseView === 'statistics' ? 'statistics' : 'history',
     expensePeriod: { start: datePart(period?.start) ?? '', end: datePart(period?.end) ?? '' },

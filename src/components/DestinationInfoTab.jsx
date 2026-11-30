@@ -313,8 +313,9 @@ function CityInformation({ city, trip, now }) {
   const result = useRegionCards(trip.id, city);
   const calendar = tripCalendar({ ...trip, defaultCity: city, defaultCityIssue: null, calendarZone: city.zone }, now);
   return <>
-    <WeatherCard city={city} weather={weather} epoch={now} />
-    <ClothingGuide city={city} calendar={calendar} result={result} weather={weather} />
+    <div className="journey-city-context"><h3>{city.name}</h3><p>현지 시간대 {city.zone || '확인 필요'}</p></div>
+    <div className="journey-city-overview"><WeatherCard city={city} weather={weather} epoch={now} />
+    <ClothingGuide city={city} calendar={calendar} result={result} weather={weather} /></div>
     <RegionCards result={result} />
   </>;
 }

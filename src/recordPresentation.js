@@ -1,6 +1,6 @@
 const SUMMARY_FIELDS = {
   bookings: ['예약유형', '이용일'], checklist: ['분류', '기한', '단계'],
-  shopping: ['분류', '매장', '구매예정일'], expenses: ['통화', '현지 금액', '원화 확정액'],
+  shopping: ['분류', '매장', '구매예정일', '추천품목'], expenses: ['통화', '현지 금액', '원화 확정액', '결제일', '결제자', '결제수단'],
 };
 
 export function recordPresentation(tab, fields, statusFields = []) {
