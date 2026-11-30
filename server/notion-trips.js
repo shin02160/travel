@@ -7,6 +7,7 @@ import { calendarZone } from '../src/destinationCities.js';
 import { tripPinConfig, tripSessionExpiry, tripSessionCandidate, prepareTripUnlock, unlockTrip } from './trip-pin.js';
 import { INFO_CATEGORIES } from '../src/destinationCities.js';
 import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos.js';
+import { bookingBriefing, notionDate } from './travelPlanning.js';
 
 const ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const SECTIONS = {
@@ -305,6 +306,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
         }
         const row = project(page, fields);
         if (key === 'schedule') Object.assign(row, scheduleDetails(page));
+        if (key === 'checklist') row.deadline = notionDate(page.properties.기한);
         if (key === 'bookings' || key === 'expenses') {
           const order = page.properties['표시 순서'];
           row.displayOrder = order?.type === 'number' && Number.isFinite(order.number) ? order.number : null;
@@ -317,6 +319,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           };
         }
         if (key === 'bookings') {
+          row.briefing = bookingBriefing(page.properties);
           const type = row.fields.예약유형;
           if (type === '항공' || type === '숙소') row.location = propertyValue(page.properties.장소);
           if (type === '숙소') {
