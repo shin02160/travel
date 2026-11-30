@@ -424,6 +424,8 @@ test('detail verifies each data source and scopes every section to exactly one t
     예약유형: { type: 'select', select: { name: '숙소' } },
     장소: title('宜致酒店'), '숙소 주소': title('中国广东省广州市天河区天河路198号6层前台'),
     '장소 주소': title('일반 장소 주소'),
+    예약기한: { type: 'date', date: { start: '2026-12-01', end: null } },
+    취소기한: { type: 'date', date: { start: '2026-12-04T18:00:00+08:00' } },
   });
   const flight = row('bookings', {
     예약명: title('항공편'), 여행: relation(tripId),
@@ -439,11 +441,15 @@ test('detail verifies each data source and scopes every section to exactly one t
     위도: { type: 'number', number: 0 }, 경도: { type: 'number', number: 113.5 },
     활동: { type: 'rich_text', rich_text: [{ plain_text: ' 체크인 ' }] },
     '동선 순서': { type: 'number', number: 10 },
+    '계획 구분': { type: 'select', select: { name: '대체안' } },
+    '대체 대상': relation(visibleBooking.id, randomUUID()),
+    영업시간: { type: 'rich_text', rich_text: [{ plain_text: '09:00–18:00' }] },
   });
   event.url = 'https://www.notion.so/trip-event';
   const unsafeMap = row('schedule', { 일정명: title('다른 일정'), 여행: relation(tripId),
     활동: { type: 'number', number: 5 }, '동선 순서': { type: 'number', number: 0 },
     '지도 URL': { type: 'url', url: 'https://maps.google.com.example.org/maps' } });
+  event.properties['대체 대상'] = relation(unsafeMap.id, visibleBooking.id, event.id, randomUUID());
   const receipt = row('receipts', { 영수증명: title('교통 영수증'), 여행: relation(tripId),
     '관련 지출': relation(expense.id, randomUUID()), '증빙 이미지': title('private') });
   const checklistItem = row('checklist', { '할 일': title('여권 확인'), 여행: relation(tripId) });
@@ -497,6 +503,9 @@ test('detail verifies each data source and scopes every section to exactly one t
   assert.equal(flightBooking.location, '인천 T1 → 마카오');
   assert.equal(flightBooking.address, undefined);
   assert.equal(hotelBooking.displayOrder, 0);
+  assert.equal(hotelBooking.briefing.reservationDeadline.start, '2026-12-01');
+  assert.equal(hotelBooking.briefing.cancellationDeadline.start, '2026-12-04T18:00:00+08:00');
+  assert.equal(flightBooking.briefing.address, null);
   assert.equal(flightBooking.displayOrder, null);
   const [scheduled, otherEvent] = res.body.sections.schedule;
   assert.deepEqual(scheduled.bookingIds, [visibleBooking.id]);
@@ -507,6 +516,10 @@ test('detail verifies each data source and scopes every section to exactly one t
   assert.deepEqual(scheduled.coordinates, { lat: 0, lng: 113.5, source: 'notion' });
   assert.equal(scheduled.activity, '체크인');
   assert.equal(scheduled.routeOrder, 10);
+  assert.equal(scheduled.planKind, 'alternative');
+  assert.equal(scheduled.visitInfo.hours, '09:00–18:00');
+  assert.deepEqual(scheduled.alternativeForIds, [unsafeMap.id]);
+  assert.equal(otherEvent.planKind, 'confirmed');
   assert.equal(otherEvent.activity, null);
   assert.equal(otherEvent.routeOrder, null);
   assert.equal(otherEvent.coordinates, null);

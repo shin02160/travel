@@ -1,4 +1,4 @@
-import { dateInZone, datePart, scheduleTiming, tripCalendar } from './todaySchedule.js';
+import { dateInZone, datePart, eventStamp, scheduleTiming, tripCalendar } from './todaySchedule.js';
 import { validZone } from './destinationCities.js';
 import { buildRouteModel } from './routeMapModel.js';
 
@@ -11,10 +11,11 @@ export function deadlineState(value, now, zone) {
   const event = scheduleTiming({ fields: {}, date }, zone);
   const effectiveZone = date.timeZone ?? zone;
   const today = validZone(effectiveZone) ? dateInZone(new Date(now).toISOString(), effectiveZone) : null;
-  const days = event.day && today ? Math.round((Date.parse(event.day) - Date.parse(today)) / 86400000) : null;
+  const localDay = validZone(effectiveZone) ? dateInZone(date.start, effectiveZone) : event.day;
+  const days = localDay && today ? Math.round((Date.parse(localDay) - Date.parse(today)) / 86400000) : null;
   if (event.issue || !event.day || (!date.start.includes('T') && date.start !== event.day) || days === null) return { label: '기한·시간대 확인 필요', state: 'unknown', day: event.day, stamp: event.stamp, days: null };
   const overdue = event.stamp === null ? days < 0 : now > event.stamp;
-  return { day: event.day, stamp: event.stamp, days, state: overdue ? 'overdue' : days <= 3 ? 'soon' : 'later',
+  return { day: localDay, stamp: event.stamp, days, state: overdue ? 'overdue' : days <= 3 ? 'soon' : 'later',
     label: overdue ? '기한 지남' : days === 0 ? '오늘 마감' : `${days}일 남음` };
 }
 
@@ -29,7 +30,7 @@ export function preparationItems(data, now) {
   const { zone, today } = tripCalendar(data.trip, now);
   const items = [];
   for (const row of data.sections.checklist ?? []) {
-    if (ENDED.has(row.fields.상태) || row.fields.단계 === '여행후') continue;
+    if (ENDED.has(row.fields.상태) || row.fields.단계?.replaceAll(' ', '') === '여행후') continue;
     const deadline = row.deadline ?? row.fields.기한?.split(' ~ ')[0];
     items.push({ id: `checklist:${row.id}`, row, tab: 'checklist', kind: '준비', deadline,
       ...deadlineState(deadline, now, zone) });
@@ -62,7 +63,8 @@ export function dayBriefing(data, day, now) {
   const timed = active.filter(item => item.stamp !== null).toSorted((a, b) => a.stamp - b.stamp || a.id.localeCompare(b.id));
   const visits = route.visitGroups.filter(group => group.activities.some(row => !ENDED.has(row.fields.진행상태)));
   const next = day === today ? visits.find(group => group.events.some(event => event.stamp !== null && event.stamp >= now)) ?? null : visits[0] ?? null;
-  const transfer = day === today ? timed.find(item => item.kind === 'transfer' && item.stamp >= now && !ENDED.has(item.row.fields.진행상태))
+  const transfer = day === today ? timed.find(item => item.kind === 'transfer' && !ENDED.has(item.row.fields.진행상태) &&
+    (item.stamp >= now || (item.stamp <= now && item.end && eventStamp(item.end, item.row.date?.timeZone ?? zone) > now)))
     : timed.find(item => item.kind === 'transfer') ?? active.find(item => item.kind === 'transfer');
   const related = new Set(active.flatMap(item => item.row.bookingIds ?? []));
   const bookings = (data.sections.bookings ?? []).filter(row => row.fields.예약상태 !== '취소' && (bookingOnDay(row, day) || related.has(row.id)));

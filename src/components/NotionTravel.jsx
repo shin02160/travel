@@ -19,6 +19,7 @@ import ScheduleTimeline from './ScheduleTimeline.jsx';
 import TravelNavigation from './TravelNavigation.jsx';
 import ExpandableText from './ExpandableText.jsx';
 import PreparationBoard from './PreparationBoard.jsx';
+import OfflineSummaryExport from './OfflineSummaryExport.jsx';
 import './NotionTravel.css';
 
 const ScheduleRouteMap = lazy(() => import('./ScheduleRouteMap.jsx'));
@@ -213,7 +214,7 @@ function OverviewBookings({ bookings, lodging = false }) {
   );
 }
 
-function Overview({ data, onSelectTab, now, onOpenRecord }) {
+function Overview({ data, onSelectTab, now, onOpenRecord, lastRead }) {
   const { trip, sections } = data;
   const { 메모, ...fields } = trip.fields;
   const bookings = sections.bookings.toSorted(compareBookingUseDate);
@@ -221,6 +222,7 @@ function Overview({ data, onSelectTab, now, onOpenRecord }) {
   return (
     <section aria-label="개요">
       <PreparationBoard data={data} now={now} onOpen={onOpenRecord} />
+      <OfflineSummaryExport key={lastRead} data={data} lastRead={lastRead} />
       <div className="travel-card-grid travel-overview-bookings">
         <OverviewBookings bookings={overviewTransport(sections)} />
         <OverviewBookings lodging bookings={bookings.filter(booking => booking.fields.예약유형 === '숙소')} />
@@ -485,7 +487,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
       </header>
       <div className="travel-detail-layout">
         <TravelNavigation tabs={TABS} icons={TAB_ICONS} selected={tab} onSelect={selectTab} />
-        {tab === 'overview' && <Overview data={data} onSelectTab={selectTab} now={now} onOpenRecord={openRecord} />}
+        {tab === 'overview' && <Overview data={data} onSelectTab={selectTab} now={now} onOpenRecord={openRecord} lastRead={lastRead} />}
         {tab === 'today' && <TodayDashboard data={data} selectedDate={selectedDate} onDateChange={onDateChange} now={now}
           onOpenBooking={row => openRecord('bookings', row)} />}
         {tab === 'packing' && (

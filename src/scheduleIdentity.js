@@ -12,6 +12,7 @@ export function scheduleMatches(row, query) {
 }
 
 export function scheduleKind(row) {
+  if (['candidate', 'alternative'].includes(row.planKind)) return 'candidate';
   const values = [row.title, row.fields.장소].map(normalizePlace).filter(Boolean);
   const chains = values.filter(value => /→|->|↔/.test(value)).map(value => value.split(/→|->|↔/).map(normalizePlace).filter(Boolean));
   if (chains.some(parts => parts.length > 1)) return 'transfer';

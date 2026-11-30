@@ -49,7 +49,7 @@ export function buildRouteModel(scheduleRows, { date = 'all', zone, start, end }
     const ordered = orderScheduleDay(events);
     warnings.push(...ordered.warnings.map(message => ({ date: day, message })));
     const color = ROUTE_COLORS[Math.max(0, calendar.dates.indexOf(day)) % ROUTE_COLORS.length];
-    const excluded = events.filter(event => scheduleKind(event.row) !== 'visit' && event.row.fields.진행상태 !== '취소');
+    const excluded = events.filter(event => ['transfer', 'private'].includes(scheduleKind(event.row)) && event.row.fields.진행상태 !== '취소');
     const between = (event, a, b) => ordered.plan
       ? validRouteOrder(event.row.routeOrder) !== null && event.row.routeOrder > a.row.routeOrder && event.row.routeOrder < b.row.routeOrder
       : event.stamp !== null && a.stamp !== null && b.stamp !== null && event.stamp >= a.stamp && event.stamp <= b.stamp;
@@ -127,7 +127,7 @@ export function buildRouteModel(scheduleRows, { date = 'all', zone, start, end }
       const kind = scheduleKind(event.row);
       const cancelled = event.row.fields.진행상태 === '취소';
       const transfer = dayTransfers.find(item => item.event === event);
-      const reasons = group?.reasons ?? [cancelled ? '취소' : kind === 'private' ? '사적 장소 · 지도 제외' : '이동 구간',
+      const reasons = group?.reasons ?? [cancelled ? '취소' : kind === 'candidate' ? '후보·대체안 · 확정 동선 제외' : kind === 'private' ? '사적 장소 · 지도 제외' : '이동 구간',
         ...(transfer && !transfer.resolved ? ['방문 연결 미확인'] : []), ...(event.issue ? [event.issue] : [])];
       const item = { ...event, id: event.row.id, date: day, kind, cancelled, color, groupId: group?.id ?? null,
         number: group?.number ?? null, mapped: Boolean(group?.mapped), reasons, collision: group?.collision ?? false,

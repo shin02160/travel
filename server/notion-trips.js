@@ -7,7 +7,7 @@ import { calendarZone } from '../src/destinationCities.js';
 import { tripPinConfig, tripSessionExpiry, tripSessionCandidate, prepareTripUnlock, unlockTrip } from './trip-pin.js';
 import { INFO_CATEGORIES } from '../src/destinationCities.js';
 import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos.js';
-import { bookingBriefing, notionDate } from './travelPlanning.js';
+import { bookingBriefing, notionDate, visitPlanning } from './travelPlanning.js';
 
 const ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const SECTIONS = {
@@ -56,6 +56,7 @@ function scheduleDetails(page) {
   const date = properties.일시?.date;
   const relation = properties['관련 예약'];
   return {
+    ...visitPlanning(properties),
     date: date?.start ? { start: date.start, end: date.end ?? null, timeZone: date.time_zone ?? null } : null,
     activity: properties.활동?.type === 'rich_text' ? propertyValue(properties.활동)?.trim() || null : null,
     routeOrder: properties['동선 순서']?.type === 'number' ? validRouteOrder(properties['동선 순서'].number) : null,
@@ -340,8 +341,10 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     if (checklistShopping.length) sections.shopping = [...(sections.shopping ?? []), ...checklistShopping];
 
     const bookingIds = new Set(sections.bookings.map(row => row.id));
+    const scheduleIds = new Set(sections.schedule.map(row => row.id));
     for (const event of sections.schedule) {
       event.bookingIds = [...new Set(event.bookingIds.filter(id => bookingIds.has(id)))];
+      event.alternativeForIds = [...new Set(event.alternativeForIds.filter(id => id !== event.id && scheduleIds.has(id)))];
     }
 
     let cities = [];

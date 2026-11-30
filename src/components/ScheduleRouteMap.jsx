@@ -3,6 +3,7 @@ import { buildRouteModel, initialRouteDate } from '../routeMapModel.js';
 import { tripCalendar } from '../todaySchedule.js';
 import RouteCanvas from './RouteCanvas.jsx';
 import ScheduleEventDetails from './ScheduleEventDetails.jsx';
+import ScheduleAlternatives from './ScheduleAlternatives.jsx';
 import { scheduleActivity } from '../scheduleIdentity.js';
 import './ScheduleRouteMap.css';
 
@@ -52,7 +53,7 @@ export default function ScheduleRouteMap({ trip, rows, bookings = [], now, selec
     <div className="route-layout">
       <div className="route-map-column">
         {model.points.length ? <RouteCanvas model={model} bookings={bookings} selectedId={selected?.id ?? null} onSelect={setSelectedId} />
-          : <p className="travel-empty">{model.rows.length ? '표시할 위치가 없습니다. Notion 일정에 확인된 WGS84 위도·경도를 등록해 주세요.' : '이 날짜에 등록된 일정이 없습니다.'}</p>}
+          : <p className="travel-empty">{model.rows.length && model.rows.every(item => item.kind === 'candidate') ? '확정된 방문 일정이 없습니다. 후보·대체안은 아래에서 확인해 주세요.' : model.rows.length ? '표시할 위치가 없습니다. Notion 일정에 확인된 WGS84 위도·경도를 등록해 주세요.' : '이 날짜에 등록된 일정이 없습니다.'}</p>}
         <p className="route-map-disclaimer">점선은 방문 순서를 나타내며 실제 이동 경로가 아닙니다.</p>
       </div>
       <ol className="route-visit-list" aria-label="동선 방문 순서">
@@ -73,6 +74,7 @@ export default function ScheduleRouteMap({ trip, rows, bookings = [], now, selec
         </li>)}
       </ol>
     </div>
+    <ScheduleAlternatives candidates={model.rows.filter(item => item.kind === 'candidate')} rows={rows} bookings={bookings} zone={zone} />
     {model.transfers.length > 0 && <section className="route-records" aria-label="이동 구간 기록">
       <h3>이동 구간</h3>
       {model.transfers.map(item => <article className="travel-reader-card" key={item.id}>
