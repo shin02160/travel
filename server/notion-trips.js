@@ -3,7 +3,7 @@ import { scheduleCoordinates } from './scheduleCoordinates.js';
 import { validRouteOrder } from '../src/scheduleIdentity.js';
 import { NotionError, propertyValue, belongsTo, belongsToTrip, notionReader } from './notion-reader.js';
 import { loadCities, citiesForPage, publicCity, CityError } from './notion-cities.js';
-import { calendarZone } from '../src/destinationCities.js';
+import { linkedCity, tripCityCalendar } from './schedule-cities.js';
 import { tripPinConfig, tripSessionExpiry, tripSessionCandidate, prepareTripUnlock, unlockTrip } from './trip-pin.js';
 import { INFO_CATEGORIES } from '../src/destinationCities.js';
 import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos.js';
@@ -167,7 +167,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           try {
             const cities = citiesForPage(page, await loadCities(env, fetcher, signal));
             const [start, end = start] = summary.fields.여행기간?.split(' ~ ') ?? [];
-            summary.calendarZone = calendarZone(cities, start, end);
+            summary.calendarZone = tripCityCalendar(page, cities, start, end).calendarZone;
           } catch (error) {
             if (!(error instanceof CityError)) throw error;
             summary.calendarZone = null;
@@ -288,6 +288,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     }
 
     const sections = {};
+    const scheduleCityProperties = new Map();
     const checklistShopping = [];
     for (const [key, fields] of Object.entries(SECTIONS)) {
       if (key === 'shopping' && !sources.shopping) {
@@ -306,7 +307,10 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           return [];
         }
         const row = project(page, fields);
-        if (key === 'schedule') Object.assign(row, scheduleDetails(page));
+        if (key === 'schedule') {
+          Object.assign(row, scheduleDetails(page));
+          scheduleCityProperties.set(row.id, page.properties.도시);
+        }
         if (key === 'checklist') row.deadline = notionDate(page.properties.기한);
         if (key === 'bookings' || key === 'expenses') {
           const order = page.properties['표시 순서'];
@@ -348,14 +352,23 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     }
 
     let cities = [];
+    let linkedCities = [];
     let citiesError = null;
     try {
-      cities = citiesForPage(trip, await loadCities(env, fetcher, signal)).map(publicCity);
+      linkedCities = citiesForPage(trip, await loadCities(env, fetcher, signal));
+      cities = linkedCities.map(publicCity);
     } catch (error) {
       if (!(error instanceof CityError)) throw error;
       citiesError = error.code;
     }
-    return sendData({ trip: { ...project(trip, TRIP_FIELDS), cities, citiesError }, sections });
+    for (const event of sections.schedule) {
+      const { city, issue } = linkedCity(scheduleCityProperties.get(event.id), linkedCities);
+      event.city = city;
+      event.cityIssue = issue;
+    }
+    const [start, end = start] = propertyValue(trip.properties.여행기간)?.split(' ~ ') ?? [];
+    return sendData({ trip: { ...project(trip, TRIP_FIELDS), cities, citiesError,
+      ...tripCityCalendar(trip, linkedCities, start, end) }, sections });
   } catch (error) {
     if (res.headersSent || res.destroyed) return;
     if (error instanceof CityError) return respond(res, error.status, { error: error.code });

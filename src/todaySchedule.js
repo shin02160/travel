@@ -1,5 +1,6 @@
 import { calendarZone, validZone } from './destinationCities.js';
 import { scheduleKind, validRouteOrder } from './scheduleIdentity.js';
+import { scheduleTimeZone } from './scheduleTimeZone.js';
 const DAY = 86400000;
 const DATE = /^\d{4}-\d{2}-\d{2}/;
 const TIME = /T(\d{2}:\d{2})/;
@@ -49,7 +50,8 @@ export function tripCalendar(trip, now) {
   const [from, to] = trip.fields.여행기간?.split(' ~ ') ?? [];
   const start = datePart(from);
   const end = datePart(to ?? from);
-  const zone = (validZone(trip.calendarZone) ? trip.calendarZone : calendarZone(trip.cities, from, to ?? from));
+  const zone = trip.defaultCityIssue ? null : validZone(trip.defaultCity?.zone) ? trip.defaultCity.zone
+    : validZone(trip.calendarZone) ? trip.calendarZone : calendarZone(trip.cities, from, to ?? from);
   const today = zone ? localDateTime(now, zone).slice(0, 10) : null;
   return { start, end: start && end && end >= start ? end : null, zone, today };
 }
@@ -97,18 +99,20 @@ export function eventStamp(value, zone) {
 
 export function scheduleTiming(row, zone) {
   const [legacyStart, legacyEnd] = row.fields.일시?.split(' ~ ') ?? [];
-  const { start = legacyStart, end = legacyEnd, timeZone, allDay } = row.date ?? {};
+  const { start = legacyStart, end = legacyEnd, allDay } = row.date ?? {};
   const day = datePart(start);
   const hasTime = typeof start === 'string' && start.includes('T');
   const validTime = !hasTime || /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(start);
   const time = !allDay && validTime ? start?.match(TIME)?.[1] : null;
-  const effectiveZone = timeZone ?? zone;
-  const stamp = day && time && (!effectiveZone || validZone(effectiveZone)) ? eventStamp(start, effectiveZone) : null;
+  const resolved = scheduleTimeZone(row, zone);
+  const effectiveZone = resolved.zone;
+  const stamp = day && time && !resolved.invalid ? eventStamp(start, effectiveZone) : null;
   const invalidEndTime = typeof end === 'string' && end.includes('T') && !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(end);
   const invalidRange = end && (invalidEndTime || !datePart(end) || (day && datePart(end) < day) ||
     (stamp !== null && end.includes('T') && eventStamp(end, effectiveZone) !== null && eventStamp(end, effectiveZone) < stamp));
   const issue = !day ? '날짜 미정' : !validTime ? '시간 오류' : invalidRange ? '일정 기간 오류' : time && stamp === null ? '시간대·시각 미확인' : null;
-  return { row, start, end, day, time, stamp: issue ? null : stamp, allDay, issue };
+  return { row, start, end, day, time, stamp: issue ? null : stamp, allDay, issue,
+    zone: effectiveZone, zoneLabel: resolved.label, zoneSource: resolved.source, zoneNotice: resolved.notice };
 }
 
 export function compareScheduleEvents(a, b) {

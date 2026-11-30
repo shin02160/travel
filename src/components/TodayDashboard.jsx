@@ -14,7 +14,7 @@ export default function TodayDashboard({ data, selectedDate, onDateChange, now, 
   const { next } = buildScheduleTimeline(data.sections.schedule, { date: day, zone, now });
   return <section className="travel-today" aria-label="오늘 일정">
     <header className="travel-reader-card travel-today-heading">
-      <div><p className="travel-eyebrow">현지 일정</p><h2>{day}</h2><p>{zone ?? '시간대 확인 필요'}</p></div>
+      <div><p className="travel-eyebrow">현지 일정</p><h2>{day}</h2><p>여행 기준: {zone ?? '시간대 확인 필요'}</p></div>
       <div className="travel-today-actions" aria-label="일정 날짜 선택">
         <button type="button" disabled={day <= start} onClick={() => onDateChange(shiftDate(day, -1))}>전날</button>
         <button type="button" disabled={!inTrip || isToday} onClick={() => onDateChange(today)}>오늘</button>
