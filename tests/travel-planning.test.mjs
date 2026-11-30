@@ -50,3 +50,12 @@ test('optional booking date fields are type checked and preserve date timezone',
   assert.equal(b.cancellationDeadline, null);
   assert.equal(b.useDate, null);
 });
+
+test('the unified next visit skips completed and ongoing activities inside a facility group', () => {
+  const d = data();
+  const past = visit('past', '08:00', '시설 A');
+  const complete = visit('done', '10:00', '시설 A'); complete.fields.진행상태 = '완료';
+  const ongoing = visit('ongoing', '10:30', '시설 B'); ongoing.fields.진행상태 = '진행중';
+  d.sections.schedule = [past, complete, ongoing, visit('next', '11:00', '시설 C')];
+  assert.equal(dayBriefing(d, '2026-12-05', now).next.row.id, 'next');
+});

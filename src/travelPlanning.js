@@ -62,7 +62,8 @@ export function dayBriefing(data, day, now) {
   const active = route.rows.filter(item => !item.cancelled && ['visit', 'transfer'].includes(item.kind));
   const timed = active.filter(item => item.stamp !== null).toSorted((a, b) => a.stamp - b.stamp || a.id.localeCompare(b.id));
   const visits = route.visitGroups.filter(group => group.activities.some(row => !ENDED.has(row.fields.진행상태)));
-  const next = day === today ? visits.find(group => group.events.some(event => event.stamp !== null && event.stamp >= now)) ?? null : visits[0] ?? null;
+  const next = day === today ? visits.find(group => group.events.some(event => event.stamp !== null && event.stamp >= now &&
+    !ENDED.has(event.row.fields.진행상태) && event.row.fields.진행상태 !== '진행중')) ?? null : visits[0] ?? null;
   const transfer = day === today ? timed.find(item => item.kind === 'transfer' && !ENDED.has(item.row.fields.진행상태) &&
     (item.stamp >= now || (item.stamp <= now && item.end && eventStamp(item.end, item.zone) > now)))
     : timed.find(item => item.kind === 'transfer') ?? active.find(item => item.kind === 'transfer');

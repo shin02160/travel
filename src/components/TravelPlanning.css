@@ -4,12 +4,21 @@
 .travel-reader .travel-preparation li > button { display: flex; justify-content: space-between; gap: 12px; width: 100%; text-align: start; border: 0; background: transparent; padding-block: 12px; }
 .travel-preparation button > span { min-width: 0; }
 .travel-preparation small, .travel-preparation strong { display: block; }
-.travel-preparation small, .travel-reader .travel-planning-note { font-size: 12px; color: var(--text-secondary); }
+.travel-preparation small, .travel-reader .travel-planning-note { font-size: 13px; color: var(--text-secondary); }
 .travel-planning-deadline { font-size: 13px; font-weight: 600; }
 .travel-planning-deadline[data-state="overdue"] { color: var(--status-danger-text); }
 .travel-planning-deadline[data-state="soon"] { color: var(--status-warning-text); }
 .travel-preparation summary { min-height: 44px; align-content: center; cursor: pointer; }
-.travel-day-briefing { margin-top: 16px; }
+.travel-day-briefing { margin-top: 16px; border-color: var(--control-border); }
+.travel-briefing-next { padding-block: 8px; }
+.travel-reader .travel-briefing-next h4 { font-size: 19px; margin: 6px 0; }
+.travel-reader .travel-briefing-next .travel-event-time { color: var(--primary-hover); font-size: 17px; }
+.travel-briefing-empty { padding-block: 10px; }
+.travel-briefing-transfer { padding-block: 10px; margin-top: 4px; border-top: 1px solid var(--border); }
+.travel-briefing-transfer > span { font-size: 13px; color: var(--text-secondary); }
+.travel-briefing-details { border-top: 1px solid var(--border); margin-top: 10px; }
+.travel-briefing-details summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--primary-hover); }
+.travel-briefing-details .travel-reader-fields { margin-top: 4px; }
 .travel-alternatives { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .travel-alternatives summary { cursor: pointer; min-height: 44px; align-content: center; }
 .travel-offline-export { margin-bottom: 16px; }
