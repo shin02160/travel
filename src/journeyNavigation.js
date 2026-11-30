@@ -1,0 +1,14 @@
+export const JOURNEY_GROUPS = [
+  { id: 'overview', label: '개요', icon: 'compass', tabs: ['overview'] },
+  { id: 'schedule', label: '일정', icon: 'calendar', tabs: ['today', 'schedule'] },
+  { id: 'prepare', label: '준비', icon: 'check', tabs: ['bookings', 'checklist', 'packing', 'shopping', 'info'] },
+  { id: 'spending', label: '지출', icon: 'wallet', tabs: ['budgets', 'expenses', 'receipts'] },
+  { id: 'memories', label: '기록', icon: 'image', tabs: ['photos'] },
+];
+export const journeyGroup = tab => JOURNEY_GROUPS.find(group => group.tabs.includes(tab));
+export function groupDestination(group, selected, history = {}) {
+  return group.tabs.includes(selected) ? selected : group.tabs.includes(history[group.id]) ? history[group.id] : group.tabs[0];
+}
+export function validGroupHistory(value) {
+  return Object.fromEntries(JOURNEY_GROUPS.filter(group => group.tabs.includes(value?.[group.id])).map(group => [group.id, value[group.id]]));
+}

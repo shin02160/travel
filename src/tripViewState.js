@@ -1,4 +1,5 @@
 import { datePart } from './todaySchedule.js';
+import { validGroupHistory } from './journeyNavigation.js';
 
 const TABS = ['overview', 'today', 'schedule', 'bookings', 'budgets', 'expenses', 'receipts', 'checklist', 'packing', 'shopping'];
 const ITEM_KEY = /^(bookings|checklist|shopping|expenses):[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -22,6 +23,7 @@ export function readTripViewState(tripId, storage) {
   const period = saved?.expensePeriod;
   const opened = Array.isArray(saved?.opened) ? saved.opened.filter(id => typeof id === 'string' && ITEM_KEY.test(id)) : [];
   return {
+    navGroups: validGroupHistory(saved?.navGroups),
     filters,
     scheduleView: saved?.scheduleView === 'map' ? 'map' : 'timeline',
     routeDate: saved?.routeDate === 'all' || (typeof saved?.routeDate === 'string' && saved.routeDate === datePart(saved.routeDate)) ? saved.routeDate : null,

@@ -9,7 +9,7 @@ export default function StatusChips({ statuses }) {
           data-tone={['완료', '확정', '결제완료', '결제 완료', '정산완료', '정산 완료', '구매완료', '구매 완료'].includes(value.trim()) ? 'success'
             : ['진행중', '여행중'].includes(value.trim()) ? 'active'
               : ['취소', '실패', '오류'].includes(value.trim()) ? 'danger'
-                : ['미결제', '미정산', '보류'].includes(value.trim()) ? 'warning' : 'neutral'}>{value.trim()}</span>
+                : ['미결제', '미정산', '보류', '예정', '미확정', '준비중'].includes(value.trim()) ? 'warning' : 'neutral'}>{value.trim()}</span>
       ))}
     </span>
   );
