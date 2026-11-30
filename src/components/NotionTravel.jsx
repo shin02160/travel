@@ -18,6 +18,7 @@ import ScheduleMapBoundary from './ScheduleMapBoundary.jsx';
 import ScheduleTimeline from './ScheduleTimeline.jsx';
 import TravelNavigation from './TravelNavigation.jsx';
 import ExpandableText from './ExpandableText.jsx';
+import PreparationBoard from './PreparationBoard.jsx';
 import './NotionTravel.css';
 
 const ScheduleRouteMap = lazy(() => import('./ScheduleRouteMap.jsx'));
@@ -212,13 +213,14 @@ function OverviewBookings({ bookings, lodging = false }) {
   );
 }
 
-function Overview({ data, onSelectTab }) {
+function Overview({ data, onSelectTab, now, onOpenRecord }) {
   const { trip, sections } = data;
   const { 메모, ...fields } = trip.fields;
   const bookings = sections.bookings.toSorted(compareBookingUseDate);
   const bookingPreview = bookings.slice(0, 3);
   return (
     <section aria-label="개요">
+      <PreparationBoard data={data} now={now} onOpen={onOpenRecord} />
       <div className="travel-card-grid travel-overview-bookings">
         <OverviewBookings bookings={overviewTransport(sections)} />
         <OverviewBookings lodging bookings={bookings.filter(booking => booking.fields.예약유형 === '숙소')} />
@@ -336,7 +338,7 @@ function RecordCard({ row, tab, tripId, statusFields, open, onToggle }) {
   const statuses = Object.fromEntries(statusFields.map(field => [field, settlementLabel(row.fields[field])]));
 
   return (
-    <li className={`travel-reader-card${complete ? ' travel-complete' : ''}`}>
+    <li id={`record-${row.id}`} tabIndex={-1} className={`travel-reader-card${complete ? ' travel-complete' : ''}`}>
       <div className="travel-item-heading">
         <h3>
           {expandable ? (
@@ -406,6 +408,12 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
   const { expenseView, expensePeriod, expenseDrilldown, opened } = view;
   const { query = '', category = null, costType = null } = view.filters[tab] ?? {};
   useEffect(() => {
+    if (!view.focusRecord) return;
+    const element = document.getElementById(`record-${view.focusRecord}`);
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: 'center' });
+  }, [tab, view.focusRecord]);
+  useEffect(() => {
     try {
       saveTripViewState(data.trip.id, view, window.sessionStorage);
     } catch {
@@ -447,6 +455,13 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
     if (nextTab === tab) return;
     onSelectTab(nextTab);
   };
+  const openRecord = (nextTab, row) => {
+    setView(previous => ({ ...previous, focusRecord: row.id,
+      filters: { ...previous.filters, [nextTab]: { query: row.title, category: null } },
+      opened: [...new Set([...previous.opened, `${row.sourceSection ?? nextTab}:${row.id}`])],
+    }));
+    onSelectTab(nextTab);
+  };
   const openExpenseHistory = (name = null, costType = null) => {
     setView(previous => ({
       ...previous,
@@ -470,8 +485,9 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
       </header>
       <div className="travel-detail-layout">
         <TravelNavigation tabs={TABS} icons={TAB_ICONS} selected={tab} onSelect={selectTab} />
-        {tab === 'overview' && <Overview data={data} onSelectTab={selectTab} />}
-        {tab === 'today' && <TodayDashboard data={data} selectedDate={selectedDate} onDateChange={onDateChange} now={now} />}
+        {tab === 'overview' && <Overview data={data} onSelectTab={selectTab} now={now} onOpenRecord={openRecord} />}
+        {tab === 'today' && <TodayDashboard data={data} selectedDate={selectedDate} onDateChange={onDateChange} now={now}
+          onOpenBooking={row => openRecord('bookings', row)} />}
         {tab === 'packing' && (
           <section className="travel-section" aria-label="간편 체크리스트">
             <header className="travel-section-heading"><h2>간편 체크리스트</h2></header>

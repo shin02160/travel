@@ -3,8 +3,9 @@ import { buildScheduleTimeline } from '../scheduleTimelineModel.js';
 import { scheduleActivity } from '../scheduleIdentity.js';
 import StatusChips from './StatusChips.jsx';
 import ScheduleTimeline from './ScheduleTimeline.jsx';
+import DayBriefing from './DayBriefing.jsx';
 
-export default function TodayDashboard({ data, selectedDate, onDateChange, now }) {
+export default function TodayDashboard({ data, selectedDate, onDateChange, now, onOpenBooking }) {
   const { start, end, today, zone } = tripCalendar(data.trip, now);
   if (!start || !end) return <p className="travel-empty">여행 기간이 등록되면 날짜별 일정을 볼 수 있습니다.</p>;
   const inTrip = today && start <= today && today <= end;
@@ -20,6 +21,7 @@ export default function TodayDashboard({ data, selectedDate, onDateChange, now }
         <button type="button" disabled={day >= end} onClick={() => onDateChange(shiftDate(day, 1))}>다음날</button>
       </div>
     </header>
+    <DayBriefing data={data} day={day} now={now} onOpenBooking={onOpenBooking} />
     <div className="travel-today-grid">
       <section className="travel-reader-card travel-today-next" aria-labelledby="travel-next-event">
         <h3 id="travel-next-event">다음 일정</h3>
