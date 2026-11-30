@@ -1,5 +1,6 @@
 import { CityError, loadCities } from '../server/notion-cities.js';
 import { fetchWeatherForecast } from '../src/destinationWeather.js';
+import { hasWeatherCoordinates } from '../src/destinationCities.js';
 
 export async function handleWeather(req, res, fetcher = fetch, env = process.env) {
   const send = (status, data) => {
@@ -23,6 +24,7 @@ export async function handleWeather(req, res, fetcher = fetch, env = process.env
     const cities = await loadCities(env, fetcher, AbortSignal.timeout(7000));
     const city = cities.find(city => city.id === code);
     if (!city) return send(404, { error: 'city_not_found' });
+    if (!hasWeatherCoordinates(city)) return send(422, { error: 'city_coordinates_missing' });
     return send(200, await fetchWeatherForecast(city, AbortSignal.timeout(7000), fetcher));
   } catch (error) {
     if (error instanceof CityError) return send(error.status, { error: error.code });

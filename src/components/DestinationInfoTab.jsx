@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { INFO_CATEGORIES } from '../destinationCities.js';
+import { hasWeatherCoordinates, INFO_CATEGORIES } from '../destinationCities.js';
 import { loadWeather, localWeatherTime, travelForecastDays, WEATHER_MAX_AGE, WEATHER_TTL, weatherCondition } from '../destinationWeather.js';
 import { tripCalendar } from '../todaySchedule.js';
 import './DestinationInfoTab.css';
@@ -20,11 +20,13 @@ function cachedWeather(city) {
 function useWeather(city) {
   const refresh = useRef(null);
   const [state, setState] = useState(() => {
+    if (!hasWeatherCoordinates(city)) return { status: 'unconfigured', data: null, locked: true };
     const data = cachedWeather(city);
     return data ? { data, status: Date.now() - data.fetchedAt < WEATHER_TTL ? 'success' : 'loading', locked: true } : emptyWeather;
   });
 
   useEffect(() => {
+    if (!hasWeatherCoordinates(city)) return;
     let active = true;
     let controller = null;
     let nextAttempt = 0;
@@ -162,6 +164,9 @@ function WeatherCard({ city, weather, epoch }) {
   const hourly = data?.hourly.filter(row => row.time >= now).slice(0, 12) ?? [];
   const today = daily.find(row => row.time === now.slice(0, 10));
   const [condition, icon] = weatherCondition(data?.current?.code, data?.current?.day);
+  if (!hasWeatherCoordinates(city)) return <section className="travel-reader-card" aria-label={`${city.name} 날씨`}>
+    <h3>{city.name} 날씨</h3><p>Notion 도시 DB에 위도·경도를 등록하면 날씨를 볼 수 있습니다. 등록된 시간대와 지역 안내는 계속 사용할 수 있습니다.</p>
+  </section>;
   return (
     <section className="destination-weather" aria-label={`${city.name} 날씨`}>
       <div className="destination-weather-inner">
@@ -247,7 +252,8 @@ function ClothingGuide({ city, calendar, result, weather }) {
     }[result.status] || 'Notion에 등록된 추천 옷차림이 없습니다.'}</p>
 
     <h4>여행 기간 중 {city.name} 예보</h4>
-    {!calendar.start || !calendar.end ? <p>여행 날짜가 등록되면 날짜별 예보를 표시합니다.</p> :
+    {!hasWeatherCoordinates(city) ? <p>도시 DB에 위도·경도가 등록되면 여행 기간의 예보를 확인할 수 있습니다.</p> :
+      !calendar.start || !calendar.end ? <p>여행 날짜가 등록되면 날짜별 예보를 표시합니다.</p> :
       calendar.end < calendar.today ? <p>여행이 종료되었습니다.</p> :
       !days.length ? <p>여행 날짜의 예보는 아직 제공되지 않습니다.</p> :
       weather.status === 'loading' && !weather.data ? <p role="status">여행 날짜의 예보를 불러오는 중입니다.</p> :
@@ -305,7 +311,7 @@ function RegionCards({ result }) {
 function CityInformation({ city, trip, now }) {
   const weather = useWeather(city);
   const result = useRegionCards(trip.id, city);
-  const calendar = tripCalendar({ ...trip, calendarZone: city.zone }, now);
+  const calendar = tripCalendar({ ...trip, defaultCity: city, defaultCityIssue: null, calendarZone: city.zone }, now);
   return <>
     <WeatherCard city={city} weather={weather} epoch={now} />
     <ClothingGuide city={city} calendar={calendar} result={result} weather={weather} />

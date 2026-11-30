@@ -65,6 +65,55 @@ const cookie = auth.headers['Set-Cookie'].split(';')[0];
 const expiresAt = Number(cookie.split('=')[1].split('.')[0]);
 const read = (url, fetcher) => request(url, fetcher, { headers: { cookie } });
 
+test('schedule cities and trip default resolve only inside the authenticated trip city relation', async () => {
+  const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource };
+  const fixtureTrip = { ...trip, properties: { ...trip.properties,
+    도시: relation(cityFixtures[0].id, cityFixtures[2].id), '기본 도시': relation(cityFixtures[2].id) } };
+  const schedule = [row('schedule', { 일정명: title('국내 출발'), 여행: relation(tripId), 도시: relation(cityFixtures[0].id),
+    일시: { type: 'date', date: { start: '2026-12-05T09:00', time_zone: 'Asia/Seoul' } } }),
+  row('schedule', { 일정명: title('다른 여행 도시'), 여행: relation(tripId), 도시: relation(cityFixtures[1].id) }),
+  row('schedule', { 일정명: title('관계 잘림'), 여행: relation(tripId), 도시: { ...relation(cityFixtures[0].id), has_more: true } })];
+  const fetcher = async url => {
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(fixtureTrip);
+    if (url.endsWith(`/data_sources/${citySource}/query`)) return cityList(cityFixtures);
+    if (url.endsWith(`/data_sources/${sources.trips}/query`)) return list([fixtureTrip]);
+    return list(url.endsWith(`/data_sources/${sources.schedule}/query`) ? schedule : []);
+  };
+  const result = await request(path, fetcher, { config, headers: { cookie } });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.trip.calendarZone, 'Asia/Macau');
+  const [domestic, foreign, partial] = result.body.sections.schedule;
+  assert.equal(domestic.city.zone, 'Asia/Seoul');
+  assert.equal(domestic.date.timeZone, 'Asia/Seoul');
+  assert.equal(foreign.city, null); assert.ok(foreign.cityIssue);
+  assert.equal(partial.city, null); assert.ok(partial.cityIssue);
+  for (const city of cityFixtures) assert.equal(JSON.stringify(result.body).includes(city.id), false);
+  const publicList = await request('/api/trips', fetcher, { config });
+  assert.equal(publicList.body.trips[0].calendarZone, 'Asia/Macau');
+  assert.equal(publicList.body.trips[0].defaultCity, undefined);
+});
+
+test('an unrelated coordinate-less city does not erase trip calendar zone or deadline metadata', async () => {
+  const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource };
+  const empty = structuredClone(cityFixtures[0]);
+  empty.properties.위도.number = null; empty.properties.경도.number = null;
+  const fixtureTrip = { ...trip, properties: { ...trip.properties, 도시: relation(empty.id) } };
+  const check = row('checklist', { '할 일': title('준비 확인'), 여행: relation(tripId),
+    기한: { type: 'date', date: { start: '2026-12-04' } } });
+  const fetcher = async url => {
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(fixtureTrip);
+    if (url.endsWith(`/data_sources/${citySource}/query`)) return cityList([empty, ...cityFixtures.slice(1)]);
+    if (url.endsWith(`/data_sources/${sources.trips}/query`)) return list([fixtureTrip]);
+    return list(url.endsWith(`/data_sources/${sources.checklist}/query`) ? [check] : []);
+  };
+  const result = await request(path, fetcher, { config, headers: { cookie } });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.trip.citiesError, null);
+  assert.equal(result.body.trip.calendarZone, 'Asia/Seoul');
+  assert.equal(result.body.sections.checklist[0].deadline.start, '2026-12-04');
+  assert.equal((await request('/api/trips', fetcher, { config })).body.trips[0].calendarZone, 'Asia/Seoul');
+});
+
 test('protected details read dynamic cities, public summaries expose only calendar zone, and empty domestic guides succeed', async () => {
   const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource, NOTION_TRAVEL_INFO_SOURCE_ID: randomUUID() };
   const fixtureTrip = { ...trip, properties: { ...trip.properties, 도시: relation(cityFixtures[0].id) } };
@@ -424,6 +473,8 @@ test('detail verifies each data source and scopes every section to exactly one t
     예약유형: { type: 'select', select: { name: '숙소' } },
     장소: title('宜致酒店'), '숙소 주소': title('中国广东省广州市天河区天河路198号6层前台'),
     '장소 주소': title('일반 장소 주소'),
+    예약기한: { type: 'date', date: { start: '2026-12-01', end: null } },
+    취소기한: { type: 'date', date: { start: '2026-12-04T18:00:00+08:00' } },
   });
   const flight = row('bookings', {
     예약명: title('항공편'), 여행: relation(tripId),
@@ -437,10 +488,17 @@ test('detail verifies each data source and scopes every section to exactly one t
     '관련 예약': relation(visibleBooking.id, randomUUID()),
     '지도 URL': { type: 'url', url: 'https://www.google.com/maps/search/?api=1&query=Macau' },
     위도: { type: 'number', number: 0 }, 경도: { type: 'number', number: 113.5 },
+    활동: { type: 'rich_text', rich_text: [{ plain_text: ' 체크인 ' }] },
+    '동선 순서': { type: 'number', number: 10 },
+    '계획 구분': { type: 'select', select: { name: '대체안' } },
+    '대체 대상': relation(visibleBooking.id, randomUUID()),
+    영업시간: { type: 'rich_text', rich_text: [{ plain_text: '09:00–18:00' }] },
   });
   event.url = 'https://www.notion.so/trip-event';
   const unsafeMap = row('schedule', { 일정명: title('다른 일정'), 여행: relation(tripId),
+    활동: { type: 'number', number: 5 }, '동선 순서': { type: 'number', number: 0 },
     '지도 URL': { type: 'url', url: 'https://maps.google.com.example.org/maps' } });
+  event.properties['대체 대상'] = relation(unsafeMap.id, visibleBooking.id, event.id, randomUUID());
   const receipt = row('receipts', { 영수증명: title('교통 영수증'), 여행: relation(tripId),
     '관련 지출': relation(expense.id, randomUUID()), '증빙 이미지': title('private') });
   const checklistItem = row('checklist', { '할 일': title('여권 확인'), 여행: relation(tripId) });
@@ -494,6 +552,9 @@ test('detail verifies each data source and scopes every section to exactly one t
   assert.equal(flightBooking.location, '인천 T1 → 마카오');
   assert.equal(flightBooking.address, undefined);
   assert.equal(hotelBooking.displayOrder, 0);
+  assert.equal(hotelBooking.briefing.reservationDeadline.start, '2026-12-01');
+  assert.equal(hotelBooking.briefing.cancellationDeadline.start, '2026-12-04T18:00:00+08:00');
+  assert.equal(flightBooking.briefing.address, null);
   assert.equal(flightBooking.displayOrder, null);
   const [scheduled, otherEvent] = res.body.sections.schedule;
   assert.deepEqual(scheduled.bookingIds, [visibleBooking.id]);
@@ -502,6 +563,14 @@ test('detail verifies each data source and scopes every section to exactly one t
   assert.match(scheduled.sourceUrl, /^https:\/\/www\.notion\.so\/[a-f0-9]{32}$/);
   assert.match(scheduled.mapUrl, /^https:\/\/www\.google\.com\/maps\//);
   assert.deepEqual(scheduled.coordinates, { lat: 0, lng: 113.5, source: 'notion' });
+  assert.equal(scheduled.activity, '체크인');
+  assert.equal(scheduled.routeOrder, 10);
+  assert.equal(scheduled.planKind, 'alternative');
+  assert.equal(scheduled.visitInfo.hours, '09:00–18:00');
+  assert.deepEqual(scheduled.alternativeForIds, [unsafeMap.id]);
+  assert.equal(otherEvent.planKind, 'confirmed');
+  assert.equal(otherEvent.activity, null);
+  assert.equal(otherEvent.routeOrder, null);
   assert.equal(otherEvent.coordinates, null);
   assert.equal(otherEvent.mapUrl, null);
   assert.equal(res.body.sections.expenses[0].fields.결제자, '테스트 결제자');

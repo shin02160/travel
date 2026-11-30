@@ -5,6 +5,7 @@ import { normalizeCities, citiesForPage, loadCities, CITY_TTL, publicCity } from
 import { calendarZone } from '../src/destinationCities.js';
 import { normalizeWeather } from '../src/destinationWeather.js';
 import { handleWeather } from '../api/weather.js';
+import { hasWeatherCoordinates, zoneOffset } from '../src/destinationCities.js';
 import { cityFixtures, cityPage, cityEnv, cityList, relation, text } from './fixtures/cities.mjs';
 
 test('city master validates five destinations and exact trip relations, omitting disabled cities', () => {
@@ -37,6 +38,36 @@ test('invalid coordinates, names, codes, timezones and duplicate codes fail clos
     assert.throws(() => normalizeCities(pages), /city_data_invalid/);
   }
   assert.throws(() => normalizeCities([...cityFixtures, { ...cityFixtures[0], id: randomUUID() }]), /city_data_invalid/);
+});
+
+test('empty city coordinates do not block timezones or healthy cities, and missing-coordinate weather stays local', async () => {
+  const missing = cityPage('KR_NO_POINT', '좌표 미등록 도시', 'Asia/Seoul', null, null, randomUUID());
+  const pages = [...cityFixtures, missing];
+  const cities = normalizeCities(pages);
+  assert.equal(cities.length, 6);
+  assert.equal(calendarZone([cities.at(-1)], '2026-12-05'), 'Asia/Seoul');
+  assert.equal(hasWeatherCoordinates(cities.at(-1)), false);
+  assert.equal(hasWeatherCoordinates({ latitude: 0, longitude: 0 }), true);
+  let forecasts = 0;
+  const fetcher = async url => {
+    if (String(url).startsWith('https://api.notion.com/')) return cityList(pages);
+    forecasts++;
+    assert.equal(new URL(url).searchParams.get('latitude'), String(cityFixtures[0].properties.위도.number));
+    return Response.json({ utc_offset_seconds: zoneOffset(Date.now(), 'Asia/Seoul') });
+  };
+  const request = async code => {
+    const res = { setHeader() {}, end(body) { this.body = JSON.parse(body); } };
+    await handleWeather({ method: 'GET', url: `/api/weather?city=${code}` }, res, fetcher, cityEnv);
+    return res;
+  };
+  const absent = await request('KR_NO_POINT');
+  assert.equal(absent.statusCode, 422);
+  assert.equal(absent.body.error, 'city_coordinates_missing');
+  assert.equal(forecasts, 0);
+  assert.equal((await request('KR_MOKPO')).statusCode, 200);
+  assert.equal(forecasts, 1);
+  for (const property of ['위도', '경도']) delete missing.properties[property];
+  assert.equal(normalizeCities([missing])[0].zone, 'Asia/Seoul');
 });
 
 test('city repository paginates, caches per credentials, and picks up new cities after expiry', async () => {
