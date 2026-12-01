@@ -3,6 +3,13 @@
 .journey-shell .travel-content:has(.journey-context-header) { padding-top: 16px; }
 .journey-subnav-row { position: relative; min-width: 0; }
 .journey-subnav { position: relative; }
+.travel-reader.journey-shell { width: 100%; min-width: 0; }
+.journey-shell .travel-detail-layout > *, .journey-shell .destination-weather-inner { min-width: 0; }
+.journey-shell .destination-hourly { min-width: 0; max-width: 100%; overscroll-behavior-inline: contain; }
+.journey-shell .journey-subnav { overscroll-behavior-inline: contain; }
+.journey-shell .travel-progress { min-width: 0; }
+.journey-shell .travel-progress progress { width: 100%; min-width: 0; }
+.journey-shell .travel-section-heading > .travel-progress { width: clamp(110px, 32%, 210px); flex: none; }
 .journey-menu-chooser { display: none; }
 .journey-shell .journey-budget-note, .journey-shell .journey-overview-empty-note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
 .journey-shell .travel-overview-bookings > :only-child { grid-column: 1 / -1; }
@@ -48,6 +55,10 @@
   .journey-memory-body .journey-footprints { border-top: 0; padding-top: 0; }
 }
 @media (max-width: 1023px) {
+  /* Give content its own viewport above the dock, including its real safe-area height. */
+  .journey-shell:has(.journey-navigation) { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: clip; }
+  .journey-shell:has(.journey-navigation) > .travel-reader-header { flex: none; }
+  .journey-shell .travel-content:has(.journey-navigation) { flex: 1; min-height: 0; overflow: auto; overscroll-behavior-inline: none; margin-bottom: var(--journey-dock-height, 90px); padding-bottom: 24px; scroll-padding-block: 16px 24px; }
   .journey-subnav-row { display: flex; align-items: flex-start; gap: 6px; }
   .journey-subnav-row > .journey-subnav { flex: 1; min-width: 0; }
   .journey-menu-chooser { display: block; flex: none; font-size: 12px; }
@@ -87,11 +98,11 @@
   .journey-shell .journey-ledger-summary p { font-size: 11px; }
   .journey-shell .journey-ledger-summary dl { display: grid; gap: 6px; }
   .journey-shell .journey-ledger-summary dl > div { min-width: 0; font-size: 12px; gap: 8px; }
-  .journey-shell .travel-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .journey-shell .travel-kpis > div { min-width: 0; padding: 12px 8px; }
-  .journey-shell .travel-kpis > div + div { border-top: 0; border-left: 1px solid var(--border); }
-  .journey-shell .travel-kpis dt { font-size: 12px; }
-  .journey-shell .travel-kpis dd { font-size: clamp(16px, 4.6vw, 21px); }
+  .journey-shell .journey-budget-summary { grid-template-columns: minmax(0, 1fr); padding: 8px 16px; }
+  .journey-shell .journey-budget-summary > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0; padding: 12px 0; }
+  .journey-shell .journey-budget-summary > div + div { border-top: 1px solid var(--border); border-left: 0; }
+  .journey-shell .journey-budget-summary dt { flex: none; font-size: 12px; }
+  .journey-shell .journey-budget-summary dd { margin: 0; white-space: nowrap; font-size: clamp(16px, 4.6vw, 21px); }
   .journey-shell .journey-memory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .journey-shell .journey-memory-grid button { padding: 4px; }
   .journey-shell .journey-memory-grid span { font-size: 11px; }

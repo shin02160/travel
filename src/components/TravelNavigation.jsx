@@ -4,8 +4,18 @@ import { JOURNEY_GROUPS, journeyGroup, groupDestination } from '../journeyNaviga
 
 export default function TravelNavigation({ tabs, icons, selected, onSelect, groupHistory = {} }) {
   const current = journeyGroup(selected) ?? JOURNEY_GROUPS[0];
-  const subnav = useRef(null), chooser = useRef(null);
+  const subnav = useRef(null), chooser = useRef(null), dock = useRef(null);
   const focusSelection = useRef(false);
+  useEffect(() => {
+    const element = dock.current;
+    const shell = element?.closest('.journey-shell');
+    if (!shell) return;
+    const measure = () => shell.style.setProperty('--journey-dock-height', `${element.getBoundingClientRect().height}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => { observer.disconnect(); shell.style.removeProperty('--journey-dock-height'); };
+  }, []);
   useEffect(() => {
     const nav = subnav.current;
     const reveal = () => {
@@ -30,7 +40,7 @@ export default function TravelNavigation({ tabs, icons, selected, onSelect, grou
     onSelect(tab);
   };
   return <div className="travel-navigation journey-navigation">
-    <nav className="journey-group-list" aria-label="여행 메뉴 그룹">
+    <nav className="journey-group-list" ref={dock} aria-label="여행 메뉴 그룹">
       {JOURNEY_GROUPS.map(group => <button type="button" key={group.id} aria-pressed={current.id === group.id}
         onClick={() => select(groupDestination(group, selected, groupHistory))}>
         <span className="travel-icon" aria-hidden="true"><Icon name={group.icon} size={21} /></span><span>{group.label}</span>

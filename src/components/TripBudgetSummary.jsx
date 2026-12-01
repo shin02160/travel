@@ -4,7 +4,7 @@ import { calculateExpenseStatistics } from '../expenseStatistics.js';
 export default function TripBudgetSummary({ data }) {
   const stats = calculateExpenseStatistics(data.sections.expenses, tripBudgetValue(data.trip, data.sections.budgets));
   const money = value => value === null ? '—' : `₩${value.toLocaleString('ko-KR')}`;
-  return <><dl className="travel-kpis">
+  return <><dl className="travel-kpis journey-budget-summary">
     <div><dt>총예산</dt><dd>{stats.budget === null ? '미설정' : money(stats.budget)}</dd></div>
     <div><dt>총지출</dt><dd>{money(stats.total)}</dd></div>
     <div><dt>잔여예산</dt><dd className={stats.remaining < 0 ? 'travel-error-text' : undefined}>{money(stats.remaining)}</dd></div>
