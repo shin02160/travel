@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { datePart, tripCalendar } from '../todaySchedule.js';
 import { scheduleMatches } from '../scheduleIdentity.js';
@@ -345,6 +345,7 @@ function ExpenseTabs({ view, onChange }) {
 }
 
 function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinRequired, now, lastRead }) {
+  const focusRecord = useRef(null);
   const gallery = useTripPhotos(data.trip.id);
   const coverPhoto = gallery.result?.data?.photos.find(photo => photo.id === gallery.result.data.coverId);
   const [view, setView] = useState(() => {
@@ -357,11 +358,12 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
   const { expenseView, expensePeriod, expenseDrilldown, opened } = view;
   const { query = '', category = null, costType = null, status = null, order = 'original' } = view.filters[tab] ?? {};
   useEffect(() => {
-    if (!view.focusRecord) return;
-    const element = document.getElementById(`record-${view.focusRecord}`);
+    if (!focusRecord.current) return;
+    const element = document.getElementById(`record-${focusRecord.current}`);
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: 'center' });
-  }, [tab, view.focusRecord]);
+    focusRecord.current = null;
+  }, [tab, opened]);
   useEffect(() => {
     try {
       saveTripViewState(data.trip.id, view, window.sessionStorage);
@@ -407,7 +409,8 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
     if (nextTab !== tab) onSelectTab(nextTab);
   };
   const openRecord = (nextTab, row) => {
-    setView(previous => ({ ...previous, focusRecord: row.id,
+    focusRecord.current = row.id;
+    setView(previous => ({ ...previous,
       filters: { ...previous.filters, [nextTab]: { query: row.title, category: null } },
       opened: [...new Set([...previous.opened, `${row.sourceSection ?? nextTab}:${row.id}`])],
     }));
@@ -569,8 +572,14 @@ export default function NotionTravel() {
   const [enteringTrip, setEnteringTrip] = useState(null);
   const [entryError, setEntryError] = useState('');
   const entryPending = useRef(false);
+  const content = useRef(null);
   const key = `${tripId ?? 'list'}:${revision}`;
   const current = result?.key === key ? result : null;
+
+  useLayoutEffect(() => {
+    content.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [tripId, tab]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -671,7 +680,7 @@ export default function NotionTravel() {
           )}
         </div>
       </header>
-      <main id="travel-content" className="travel-content" tabIndex={-1}>
+      <main id="travel-content" className="travel-content" ref={content} tabIndex={-1}>
         {tripId && <button className="travel-back" onClick={() => navigate(null)}><Mark name="chevronLeft" />여행 목록</button>}
         {!current && (tab === 'expenses' ? (
           <div className="travel-empty expense-stats-loading" role="status">

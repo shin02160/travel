@@ -5,10 +5,10 @@ import './ExpenseStatistics.css';
 const currency = new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' });
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const colors = new Map(Object.entries({
-  식비: '#2e6754', 쇼핑: '#ae687c', 숙박: '#a37b2c', 교통: '#486f9c',
-  관광: '#756494', 공연: '#756494', 기타: '#557a86', 미분류: '#64736a',
+  식비: '#aac8b7', 쇼핑: '#e2b6c5', 숙박: '#e7ce98', 교통: '#a9c4e0',
+  관광: '#c3b9dc', 공연: '#d4bbd5', 기타: '#acd0d3', 미분류: '#c8cec3',
 }));
-const extraColors = ['#a26a3f', '#467c8b', '#8a6384', '#6b7d3d'];
+const extraColors = ['#e6bea6', '#a8ced8', '#d8b9cf', '#cad5a6'];
 
 function categoryColor(name) {
   const hash = [...name].reduce((sum, letter) => sum + letter.codePointAt(0), 0);

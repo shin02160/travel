@@ -40,10 +40,10 @@
 .journey-shell .travel-preparation-due { flex: 0 0 auto; text-align: end; }
 .journey-shell .travel-preparation-due small { white-space: nowrap; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .journey-shell .travel-preparation .travel-planning-note { padding-top: 12px; }
-.journey-shell .journey-records-checklist .travel-item-toggle { background: transparent; border-color: transparent; color: var(--text-primary); padding: 8px 0; border-radius: 4px; }
-.journey-shell .journey-records-checklist .travel-item-toggle:hover,
-.journey-shell .journey-records-checklist .travel-item-toggle[aria-expanded="true"] { background: var(--primary-soft); }
-.journey-shell .journey-records-checklist .travel-item-toggle > span:nth-child(2) { line-height: 1.55; }
+.journey-shell :is(.journey-records-checklist, .journey-records-expenses) .travel-item-toggle { background: transparent; border-color: transparent; color: var(--text-primary); padding: 8px 0; border-radius: 4px; }
+.journey-shell :is(.journey-records-checklist, .journey-records-expenses) .travel-item-toggle:hover,
+.journey-shell :is(.journey-records-checklist, .journey-records-expenses) .travel-item-toggle[aria-expanded="true"] { background: var(--primary-soft); }
+.journey-shell :is(.journey-records-checklist, .journey-records-expenses) .travel-item-toggle > span:nth-child(2) { line-height: 1.55; }
 @media (max-width: 479px) {
   .journey-shell .travel-preparation li > button { flex-wrap: wrap; gap: 8px 12px; }
   .journey-shell .travel-preparation-title { flex-basis: 100%; }
