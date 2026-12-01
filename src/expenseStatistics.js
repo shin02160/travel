@@ -82,7 +82,7 @@ export function calculateExpenseStatistics(expenses, budgetValue, { start = '', 
     total: includedIds.size ? total : null,
     budget,
     usage: canCompare ? total / budget : null,
-    remaining: canCompare ? budget - total : null,
+    remaining: budget !== null && includedIds.size > 0 ? budget - total : null,
     ...breakdown(totals, total), includedIds, missingDate, missingAmount, missingCurrencies,
     costTypes: costTypes.map(({ totals, ...group }) => ({
       ...group, ratio: showCostRatio && group.total !== null ? group.total / total : null,

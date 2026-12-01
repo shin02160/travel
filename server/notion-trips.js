@@ -4,7 +4,7 @@ import { validRouteOrder } from '../src/scheduleIdentity.js';
 import { NotionError, propertyValue, belongsTo, belongsToTrip, notionReader } from './notion-reader.js';
 import { loadCities, citiesForPage, publicCity, CityError } from './notion-cities.js';
 import { linkedCity, tripCityCalendar } from './schedule-cities.js';
-import { tripPinConfig, tripSessionExpiry, tripSessionCandidate, prepareTripUnlock, unlockTrip } from './trip-pin.js';
+import { tripPinConfig, tripSessionExpiry, tripSessionCandidate, prepareTripUnlock, unlockTrip, lockTrip } from './trip-pin.js';
 import { INFO_CATEGORIES } from '../src/destinationCities.js';
 import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos.js';
 import { bookingBriefing, notionDate, visitPlanning } from './travelPlanning.js';
@@ -114,11 +114,12 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
   if (itemRequest && (!tripId || !(coverRequest || photoRequest || otherItemRequest))) {
     return respond(res, 400, { error: 'invalid_item_request' });
   }
-  const methods = tripId && !itemRequest ? ['GET', 'POST'] : ['GET'];
+  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : ['GET'];
   if (!methods.includes(req.method)) {
     res.setHeader('Allow', methods.join(', '));
     return respond(res, 405, { error: 'method_not_allowed' });
   }
+  if (req.method === 'DELETE') return lockTrip(req, res, respond, tripId, behindVercel);
 
   const needsPin = Boolean(tripId && !coverRequest);
   let expiresAt = 0;

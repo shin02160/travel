@@ -28,7 +28,7 @@ function PhotoMeta({ photo }) {
   );
 }
 
-function Lightbox({ photos, index, setIndex, onClose, opener }) {
+export function PhotoLightbox({ photos, index, setIndex, onClose, opener }) {
   const ref = useRef(null);
   const titleId = useId();
   const photo = photos[index];
@@ -123,7 +123,7 @@ function GalleryContent({ photos, coverId }) {
       )}
       {cover && card(cover, true)}
       {cards.length > 0 && <ul className="travel-photo-grid">{cards.map(photo => <li key={photo.id}>{card(photo)}</li>)}</ul>}
-      {selected !== null && <Lightbox photos={shown} index={selected} setIndex={setSelected}
+      {selected !== null && <PhotoLightbox photos={shown} index={selected} setIndex={setSelected}
         opener={opener} onClose={() => setSelected(null)} />}
     </>
   );

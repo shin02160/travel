@@ -3,8 +3,8 @@ const won = value => value === null ? '—' : `₩${value.toLocaleString('ko-KR'
 export default function ExpenseLedgerSummary({ stats, scoped = false }) {
   return <section className="journey-ledger-summary" aria-label="지출 집계 요약">
     <div><p>{scoped ? '선택 통계 기간' : '여행 전체'} · 결제완료 지출·환불 기준</p><h3>원화로 집계된 지출</h3><strong>{won(stats.total)}</strong></div>
-    <dl><div><dt>집계 건수</dt><dd>{stats.includedIds.size}건</dd></div><div><dt>원화 환산 미집계</dt><dd>{stats.missingAmount}건</dd></div></dl>
-    <p>외화 원금과 원화 확정액은 각 내역에서 구분합니다.{stats.missingAmount > 0 && ' 환율·금액이 없는 항목은 합계에서 제외됩니다.'}</p>
+    <dl><div><dt>집계</dt><dd>{stats.includedIds.size}건</dd></div>{stats.missingAmount > 0 && <div><dt>환산 미집계</dt><dd>{stats.missingAmount}건</dd></div>}</dl>
+    {stats.missingAmount > 0 && <p>환율·금액이 없는 {stats.missingAmount}건은 원화 합계에서 제외됩니다. 외화 원금은 각 내역에서 확인할 수 있습니다.</p>}
   </section>;
 }
 

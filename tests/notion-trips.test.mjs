@@ -373,15 +373,35 @@ test('public list needs no session, while detail and mutations fail closed', asy
   assert.equal((await request(path, neverFetch, {
     headers: { cookie }, config: { ...env, TRAVEL_DETAIL_PINS: JSON.stringify({ [tripId]: '2020' }) },
   })).statusCode, 401);
-  for (const method of ['PATCH', 'PUT', 'DELETE']) {
+  for (const method of ['PATCH', 'PUT']) {
     const res = await request(path, neverFetch, { method });
     assert.equal(res.statusCode, 405);
-    assert.equal(res.headers.Allow, 'GET, POST');
+    assert.equal(res.headers.Allow, 'GET, POST, DELETE');
   }
   assert.equal((await request('/api/trips', neverFetch, { method: 'POST' })).statusCode, 405);
   assert.equal((await read('/api/trips/not-a-uuid', neverFetch)).statusCode, 400);
   assert.equal((await read(`/api/trips?tripId=${tripId}&tripId=${otherTripId}`, neverFetch)).statusCode, 400);
   assert.equal((await request('/api/trips', neverFetch, { config: { ...env, NOTION_TRAVEL_TOKEN: '' } })).statusCode, 503);
+});
+
+test('relocking clears only the selected trip cookie without reading or writing Notion', async () => {
+  const neverFetch = () => assert.fail('relocking must not contact Notion or Redis');
+  const locked = await request(path, neverFetch, { method: 'DELETE', headers: pinHeaders, config: {} });
+  assert.equal(locked.statusCode, 200);
+  assert.deepEqual(locked.body, { locked: true });
+  assert.equal(locked.headers['Set-Cookie'], `travel_trip_access=; Path=/api/trips/${tripId}; HttpOnly; SameSite=Strict; Max-Age=0`);
+  assert.doesNotMatch(locked.headers['Set-Cookie'], new RegExp(otherTripId));
+  assert.equal(locked.headers['Cache-Control'], 'private, no-store');
+  const secure = await request(path, neverFetch, { method: 'DELETE', behindVercel: true,
+    headers: { host: 'travel.example', origin: 'https://travel.example' } });
+  assert.match(secure.headers['Set-Cookie'], /; Secure; Max-Age=0$/);
+  for (const origin of [undefined, 'null', 'http://evil.example']) {
+    const refused = await request(path, neverFetch, { method: 'DELETE', headers: { host: 'localhost', origin } });
+    assert.equal(refused.statusCode, 403);
+    assert.equal(refused.headers['Set-Cookie'], undefined);
+  }
+  assert.equal((await request('/api/trips', neverFetch, { method: 'DELETE', headers: pinHeaders })).statusCode, 405);
+  assert.equal((await request(`${path}?section=photos`, neverFetch, { method: 'DELETE', headers: pinHeaders })).statusCode, 405);
 });
 
 test('unlock uses atomic Redis quota, rejects invalid PINs and fails closed during Redis errors', async () => {

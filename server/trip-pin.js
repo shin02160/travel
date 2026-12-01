@@ -157,3 +157,13 @@ export async function unlockTrip(req, res, respond, tripId, config, env, fetcher
   res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/api/trips/${tripId}; HttpOnly; SameSite=Strict; ${secure ? 'Secure; ' : ''}Max-Age=${TTL}`);
   return respond(res, 200, { unlocked: true });
 }
+
+// Re-entering from the public collection must require a fresh PIN for this trip only.
+export function lockTrip(req, res, respond, tripId, behindVercel) {
+  const secure = behindVercel || !!req.socket?.encrypted;
+  if (!req.headers.host || req.headers.origin !== `${secure ? 'https' : 'http'}://${req.headers.host}`) {
+    return respond(res, 403, { error: 'origin_mismatch' });
+  }
+  res.setHeader('Set-Cookie', `${COOKIE}=; Path=/api/trips/${tripId}; HttpOnly; SameSite=Strict; ${secure ? 'Secure; ' : ''}Max-Age=0`);
+  return respond(res, 200, { locked: true });
+}

@@ -118,8 +118,9 @@ export default function ExpenseStatistics({ trip, stats, period, onPeriodChange,
             <div className="travel-reader-card"><dt>총지출</dt><dd data-testid="expense-total-spend">{stats.total === null ? '—' : currency.format(stats.total)}</dd></div>
             <div className="travel-reader-card"><dt>예산{filtered ? ' (여행 전체)' : ''}</dt><dd data-testid="expense-budget">{stats.budget === null ? '미설정' : currency.format(stats.budget)}</dd></div>
             <div className="travel-reader-card"><dt>예산 사용률</dt><dd data-testid="expense-usage-percent">{stats.usage === null ? '—' : percent.format(stats.usage)}</dd></div>
-            <div className="travel-reader-card"><dt>잔여 예산</dt><dd data-testid="expense-remaining-budget" className={stats.remaining < 0 ? 'travel-error-text' : undefined}>{stats.remaining === null ? '—' : currency.format(stats.remaining)}</dd></div>
+            <div className="travel-reader-card"><dt>{filtered ? '예산 − 선택 기간 지출' : '잔여 예산'}</dt><dd data-testid="expense-remaining-budget" className={stats.remaining < 0 ? 'travel-error-text' : undefined}>{stats.remaining === null ? '—' : currency.format(stats.remaining)}</dd></div>
           </dl>
+          {filtered && <p className="expense-stats-note">여행 전체 예산과 선택 기간의 지출을 비교합니다. 전체 잔여 예산은 여행 전체 보기에서 확인해 주세요.</p>}
           {stats.missingAmount > 0 && <p className="expense-stats-note" role="status" data-testid="expense-statistics-incomplete-fx">환산할 수 없는 지출 {stats.missingAmount}건을 원화 합계에서 제외했습니다. {missingCurrencies}</p>}
           {stats.missingDate > 0 && <p className="expense-stats-note">결제일이 없는 {stats.missingDate}건은 기간 집계에서 제외했습니다.</p>}
           <section className="expense-stats-cost-types" aria-labelledby="expense-cost-title">

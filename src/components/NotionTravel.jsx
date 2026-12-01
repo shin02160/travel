@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { datePart, tripCalendar } from '../todaySchedule.js';
 import { scheduleMatches } from '../scheduleIdentity.js';
@@ -14,7 +14,7 @@ import ExpenseStatistics from './ExpenseStatistics.jsx';
 import DestinationInfoTab from './DestinationInfoTab.jsx';
 import TodayDashboard from './TodayDashboard.jsx';
 import StatusChips from './StatusChips.jsx';
-import TravelGallery from './TravelGallery.jsx';
+import TravelGallery, { PhotoLightbox } from './TravelGallery.jsx';
 import ItineraryWorkspace from './ItineraryWorkspace.jsx';
 import TravelNavigation from './TravelNavigation.jsx';
 import ExpandableText from './ExpandableText.jsx';
@@ -31,9 +31,14 @@ import ExpenseLedgerSummary, { ExpenseAmount } from './ExpenseLedgerSummary.jsx'
 import EssentialsControls from './EssentialsControls.jsx';
 import JourneyMemories from './JourneyMemories.jsx';
 import { essentialsRows, recordSearch } from '../essentialsPresentation.js';
+import { tripBudgetValue } from '../tripBudget.js';
+import { lockTripEntry } from '../tripEntry.js';
+import TripBudgetSummary from './TripBudgetSummary.jsx';
+import CollapsibleFilters from './CollapsibleFilters.jsx';
 import './NotionTravel.css';
 import './JourneyEditorial.css';
 import './JourneyManagement.css';
+import './JourneyRefinements.css';
 
 const TABS = {
   overview: '개요', today: '오늘 일정', schedule: '일정', bookings: '예약', budgets: '예산',
@@ -45,7 +50,6 @@ const TAB_ICONS = {
   expenses: 'currency', receipts: 'fileText', checklist: 'check', packing: 'check', shopping: 'wallet',
   photos: 'image', info: 'compass',
 };
-const BUDGET_FIELDS = ['총예산', '총지출', '잔여예산'];
 const FILTER_FIELDS = {
   bookings: '예약유형',
   budgets: '분류',
@@ -174,9 +178,12 @@ function OverviewBookings({ bookings, lodging = false }) {
 
 function Overview({ data, onSelectTab, now, onOpenRecord, lastRead, gallery, onPinRequired }) {
   const { trip, sections } = data;
-  const { 메모, ...fields } = trip.fields;
+  const { 메모 } = trip.fields;
   const bookings = sections.bookings.toSorted(compareBookingUseDate);
-  const bookingPreview = bookings.slice(0, 3);
+  const transport = overviewTransport(sections);
+  const lodgings = bookings.filter(booking => booking.fields.예약유형 === '숙소');
+  const [photoIndex, setPhotoIndex] = useState(null);
+  const photoOpener = useRef(null);
   const stage = journeyStage(trip);
   const calendar = tripCalendar(trip, now);
   const timeline = buildScheduleTimeline(sections.schedule, { zone: calendar.zone, now });
@@ -184,7 +191,7 @@ function Overview({ data, onSelectTab, now, onOpenRecord, lastRead, gallery, onP
   const todayInTrip = calendar.today && calendar.start && calendar.end && calendar.today >= calendar.start && calendar.today <= calendar.end;
   const budgetSummary = <section className="travel-overview-section" aria-label="예산 요약"><div className="journey-section-heading"><h2>{stage === 'completed' ? '여행 결산' : '예산'}</h2>
     {stage === 'completed' && <button className="travel-link-button" onClick={() => onSelectTab('expenses')}>지출·정산 확인 <Mark name="arrowRight" /></button>}</div>
-    <dl className="travel-kpis">{BUDGET_FIELDS.map(label => <div key={label}><dt>{label}</dt><dd>{typeof fields[label] === 'number' ? `₩${fields[label].toLocaleString('ko-KR')}` : '—'}</dd></div>)}</dl>
+    <TripBudgetSummary data={data} />
   </section>;
   return (
     <section className="travel-overview" aria-label="개요">
@@ -196,10 +203,11 @@ function Overview({ data, onSelectTab, now, onOpenRecord, lastRead, gallery, onP
       {stage === 'completed' && <section className="journey-memory-preview" aria-label="여행 사진 미리보기">
         <div className="journey-section-heading"><h2>이 여정에 남겨 둔 사진</h2><button className="travel-link-button" onClick={() => onSelectTab('photos')}>사진 모아보기 <Mark name="arrowRight" /></button></div>
         {!gallery.result ? <p role="status">사진을 불러오는 중입니다.</p> : gallery.result.needsPin ? <button type="button" onClick={onPinRequired}>PIN 다시 확인</button> : gallery.result.error ? <p>사진을 불러오지 못했습니다. 사진 메뉴에서 다시 시도해 주세요.</p> : photos.length ?
-          <div className="journey-memory-grid">{photos.slice(0, 3).map(photo => <button type="button" key={photo.id} onClick={() => onSelectTab('photos')} aria-label={`${photo.title || '여행 사진'} 모아보기`}><img src={photo.src} alt={photo.title || '등록된 여행 사진'} loading="lazy" /><span>{photo.title || '여행 사진'}</span></button>)}</div>
+          <div className="journey-memory-grid">{photos.slice(0, 3).map((photo, index) => <button type="button" key={photo.id} onClick={event => { photoOpener.current = event.currentTarget; setPhotoIndex(index); }} aria-label={`${photo.title || '여행 사진'} 사진 보기`}><img src={photo.src} alt={photo.title || '등록된 여행 사진'} loading="lazy" /><span>{photo.title || '여행 사진'}</span></button>)}</div>
           : <p>아직 연결된 사진이 없습니다. 사진 메뉴에서 등록 상태를 확인할 수 있습니다.</p>}
         {메모 && <div className="journey-memory-note"><h3>남겨 둔 메모</h3><ExpandableText text={메모} /></div>}
       </section>}
+      {photoIndex !== null && photos[photoIndex] && <PhotoLightbox photos={photos} index={photoIndex} setIndex={setPhotoIndex} onClose={() => setPhotoIndex(null)} opener={photoOpener} />}
       {stage === 'completed' && budgetSummary}
       {['planned', 'active'].includes(stage) && <PreparationBoard data={data} now={now} onOpen={onOpenRecord} />}
       <section className="travel-overview-section" aria-label="여정 한눈에 보기">
@@ -207,46 +215,22 @@ function Overview({ data, onSelectTab, now, onOpenRecord, lastRead, gallery, onP
         {timeline.days.length ? <ol className="journey-day-preview">{timeline.days.slice(0, 4).map(day => <li key={day.date}>
           <span className="journey-dates">{day.date || '날짜 미정'}</span>
           <ul>{day.entries.filter(entry => entry.type === 'visit').slice(0, 2).map(entry => <li key={entry.id}><span>{groupClock(entry.group)}</span><strong>{entry.group.row.title}</strong></li>)}</ul>
+          {day.entries.filter(entry => entry.type === 'visit').length > 2 && <button type="button" className="travel-link-button" onClick={() => onSelectTab('schedule')}>나머지 {day.entries.filter(entry => entry.type === 'visit').length - 2}곳 보기</button>}
           {!day.entries.some(entry => entry.type === 'visit') && <p>이동·시간 미정 일정은 전체 일정에서 확인해 주세요.</p>}
         </li>)}</ol> : <p>등록된 일정이 없습니다.</p>}
       </section>
-      <section className="travel-overview-section" aria-label="이동과 숙소"><h2>이동·숙소</h2>
+      <section className="travel-overview-section" aria-label="이동과 숙소"><div className="journey-section-heading"><h2>이동·숙소</h2><button className="travel-link-button" onClick={() => onSelectTab('bookings')}>예약 {bookings.length}건 보기 <Mark name="arrowRight" /></button></div>
       <div className="travel-card-grid travel-overview-bookings">
-        <OverviewBookings bookings={overviewTransport(sections)} />
-        <OverviewBookings lodging bookings={bookings.filter(booking => booking.fields.예약유형 === '숙소')} />
+        {transport.length > 0 && <OverviewBookings bookings={transport} />}
+        {lodgings.length > 0 && <OverviewBookings lodging bookings={lodgings} />}
       </div>
+      {(!transport.length || !lodgings.length) && <p className="journey-overview-empty-note">{!transport.length && '등록된 항공·기차 정보가 없습니다.'}{!transport.length && !lodgings.length && ' '}{!lodgings.length && '등록된 숙소 정보가 없습니다.'}</p>}
       </section>
       {stage !== 'completed' && budgetSummary}
-      <section className="travel-overview-section" aria-label="여행 요약"><h2>여행 요약</h2>
-      <div className="travel-card-grid travel-overview-secondary">
-        <article className="travel-reader-card">
-          <h3>여행 정보</h3>
-          <Fields fields={{ 여행지: fields.여행지, 여행기간: fields.여행기간, 상태: fields.상태, ...(stage !== 'completed' && { 메모 }) }} />
-        </article>
-        <article className="travel-reader-card">
-          <h3>예약 요약</h3>
-          <p>{sections.bookings.length ? `${sections.bookings.length}건의 예약` : '등록된 예약이 없습니다.'}</p>
-          {sections.bookings.length > 0 && (
-            <ul className="travel-summary-list">
-              {bookingPreview.map(item => (
-                <li key={item.id}>
-                  <span className="travel-item-heading">
-                    <span>{item.title}</span>
-                    <StatusChips statuses={{ 예약상태: item.fields.예약상태 }} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <button className="travel-link-button" onClick={() => onSelectTab('bookings')}>예약 보기 <Mark name="arrowRight" /></button>
-        </article>
-        <article className="travel-reader-card">
-          <h3>체크리스트</h3>
-          <ChecklistProgress items={sections.checklist} />
-          <button className="travel-link-button" onClick={() => onSelectTab('checklist')}>체크리스트 보기 <Mark name="arrowRight" /></button>
-        </article>
-      </div>
+      <section className="travel-overview-section journey-overview-preparation" aria-label="준비 요약"><div className="journey-section-heading"><h2>체크리스트</h2><button className="travel-link-button" onClick={() => onSelectTab('checklist')}>체크리스트 보기 <Mark name="arrowRight" /></button></div>
+        <ChecklistProgress items={sections.checklist} />
       </section>
+      {메모 && stage !== 'completed' && <section className="travel-overview-section" aria-label="여행 메모"><h2>여행 메모</h2><ExpandableText text={메모} /></section>}
       <section className="travel-overview-section travel-overview-tools" aria-label="여행 도구"><h2>여행 도구</h2>
         <OfflineSummaryExport key={lastRead} data={data} lastRead={lastRead} />
       </section>
@@ -397,8 +381,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
   const showStatistics = isExpenses && expenseView === 'statistics';
   const shoppingUnconfigured = tab === 'shopping' && !Array.isArray(data.sections.shopping);
   const items = data.sections[tab] ?? [];
-  const budget = data.trip.fields.총예산;
-  const budgetValue = budget === 0 && !data.sections.budgets.length ? null : budget;
+  const budgetValue = tripBudgetValue(data.trip, data.sections.budgets);
   const stats = isExpenses && (showStatistics || expenseDrilldown)
     ? calculateExpenseStatistics(items, budgetValue, { ...expensePeriod, zone: tripCalendar(data.trip, now).zone })
     : null;
@@ -441,7 +424,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
 
   return (
     <>
-      <JourneyHero trip={data.trip} tab={tab} tabLabel={TABS[tab]} now={now} photoSrc={coverPhoto?.src}
+      <JourneyHero trip={data.trip} tab={tab} now={now} photoSrc={coverPhoto?.src}
         onSelectTab={selectTab} hasPhotos={Boolean(gallery.result?.data?.photos.length)} />
       <div className="travel-detail-layout">
         <TravelNavigation tabs={TABS} icons={TAB_ICONS} selected={tab} onSelect={selectTab} groupHistory={view.navGroups} />
@@ -466,6 +449,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
               <div><h2>{TABS[tab]}</h2>{!shoppingUnconfigured && !showStatistics && <p>{historyItems.length}개 항목</p>}</div>
               {tab === 'checklist' && <ChecklistProgress items={items} />}
             </header>
+            {tab === 'budgets' && <TripBudgetSummary data={data} />}
             {isExpenses && <ExpenseTabs view={expenseView} onChange={value => setView(previous => ({ ...previous, expenseView: value }))} />}
             {isExpenses && (
               <div id="expense-panel-statistics" role="tabpanel" aria-labelledby="expense-tab-statistics" hidden={!showStatistics} tabIndex={0}>
@@ -485,12 +469,15 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
                   <button type="button" onClick={() => openExpenseHistory()}>통계 범위 해제</button>
                 </div>
               )}
-              {!shoppingUnconfigured && !showRoute && <RecordFilters key={tab} query={query} category={category} costType={isExpenses ? costType : null}
+              {!shoppingUnconfigured && !showRoute && <CollapsibleFilters key={tab} count={rows.length} total={historyItems.length}
+                summary={[query.trim() && `검색: ${query}`, category, isExpenses && costType, ['checklist', 'shopping'].includes(tab) && status, order === 'incomplete' && '미완료 먼저'].filter(Boolean).join(' · ')}>
+              <RecordFilters query={query} category={category} costType={isExpenses ? costType : null}
                 status={['checklist', 'shopping'].includes(tab) ? status : null}
                 categories={categories} costTypes={costTypes} filterField={filterField} schedule={tab === 'schedule'}
-                total={historyItems.length} count={rows.length} onChange={setFilter} onReset={() => setFilter({ query: '', category: null, costType: null, status: null, order: 'original' })} />}
+                total={historyItems.length} count={rows.length} onChange={setFilter} onReset={() => setFilter({ query: '', category: null, costType: null, status: null, order: 'original' })} />
               {['checklist', 'shopping'].includes(tab) && !shoppingUnconfigured && <EssentialsControls rows={items} status={status} order={order} onChange={setFilter}
                 collection={view.shoppingView === 'collection'} onCollectionChange={tab === 'shopping' ? collection => setView(previous => ({ ...previous, shoppingView: collection ? 'collection' : 'list' })) : undefined} />}
+              </CollapsibleFilters>}
               {shoppingUnconfigured && <p className="travel-empty">쇼핑 리스트가 아직 연결되지 않았습니다.</p>}
               {!shoppingUnconfigured && !showRoute && tab !== 'schedule' && rows.length === 0 && <p className="travel-empty">{search || category !== null || status !== null || (isExpenses && costType !== null)
                 ? '조건에 맞는 항목이 없습니다.' : '등록된 항목이 없습니다.'}</p>}
@@ -579,6 +566,9 @@ export default function NotionTravel() {
   const [result, setResult] = useState(null);
   const [now, setNow] = useState(Date.now);
   const [lastRead, setLastRead] = useState(null);
+  const [enteringTrip, setEnteringTrip] = useState(null);
+  const [entryError, setEntryError] = useState('');
+  const entryPending = useRef(false);
   const key = `${tripId ?? 'list'}:${revision}`;
   const current = result?.key === key ? result : null;
 
@@ -649,6 +639,21 @@ export default function NotionTravel() {
   };
 
   const refresh = () => setRevision(value => value + 1);
+  const enterTrip = async (id, nextTab = 'overview') => {
+    if (entryPending.current) return;
+    entryPending.current = true;
+    setEnteringTrip(id); setEntryError('');
+    try {
+      await lockTripEntry(id);
+      setResult(null);
+      navigate(id, nextTab);
+    } catch (error) {
+      setEntryError(error.message);
+    } finally {
+      entryPending.current = false;
+      setEnteringTrip(null);
+    }
+  };
   return (
     <div className="travel-reader journey-shell" data-surface={tripId && tab !== 'overview' ? 'smart' : 'editorial'}>
       <a className="travel-skip" href="#travel-content" onClick={event => {
@@ -682,7 +687,7 @@ export default function NotionTravel() {
           </div>
         )}
         {current?.needsPin && <PinForm key={tripId} tripId={tripId} onUnlock={refresh} />}
-        {current?.data?.trips && <JourneyCollection trips={current.data.trips} now={now} navigate={navigate} />}
+        {current?.data?.trips && <JourneyCollection trips={current.data.trips} now={now} navigate={enterTrip} enteringTrip={enteringTrip} entryError={entryError} />}
         {current?.data?.trip && (
           <TripDetail key={tripId} data={current.data} tab={tab} selectedDate={selectedDate} now={now} lastRead={lastRead?.time}
             onPinRequired={refresh}

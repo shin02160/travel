@@ -13,7 +13,7 @@ export default function JourneyCover({ trip, photoSrc, className = '' }) {
   const [photoLoaded, setPhotoLoaded] = useState(false);
   const [assetFailed, setAssetFailed] = useState(false);
   const asset = !assetFailed && COVERS[trip.id];
-  return <figure className={`journey-cover ${className}`}>
+  return <figure className={`journey-cover ${className}`} data-source={photoLoaded ? 'photo' : asset ? 'destination' : photoSrc && !photoFailed ? 'pending' : 'none'}>
     <div className="journey-cover-placeholder" aria-hidden="true"><Icon name="map" size={36} /><span>여정을 담을 한 장</span></div>
     {asset && <img src={`${import.meta.env.BASE_URL}${asset}`} alt={`${trip.fields.여행지 || trip.title} 대표 이미지`} loading="lazy" decoding="async" onError={() => setAssetFailed(true)} />}
     {photoSrc && !photoFailed && <img src={photoSrc} alt={`${trip.title}에 등록된 대표 사진`} loading="lazy" decoding="async"
