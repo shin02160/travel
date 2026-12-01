@@ -3,6 +3,7 @@ import { buildRouteModel } from '../routeMapModel.js';
 import { tripCalendar } from '../todaySchedule.js';
 import ScheduleTimeline from './ScheduleTimeline.jsx';
 import ScheduleMapBoundary from './ScheduleMapBoundary.jsx';
+import './ItineraryWorkspace.css';
 const ScheduleRouteMap = lazy(() => import('./ScheduleRouteMap.jsx'));
 
 export default function ItineraryWorkspace({ trip, rows, bookings, now, mode = 'timeline', onModeChange, date = 'all', onDateChange, query = '', fixedDate = false }) {

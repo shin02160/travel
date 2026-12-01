@@ -23,6 +23,26 @@
 .journey-card .journey-cover[data-source="none"] { aspect-ratio: auto; height: 86px; border-radius: 3px; }
 .journey-card .journey-cover[data-source="none"] .journey-cover-placeholder { flex-direction: row; gap: 8px; font-size: 12px; }
 .journey-card .journey-cover[data-source="none"] figcaption { display: none; }
+/* Korean words wrap at spaces, with an emergency break for URLs/long tokens. */
+.journey-shell :is(h1, h2, h3, h4, strong, p, dd, .travel-expandable-text, .schedule-stop-title, .schedule-stop-activity, .schedule-note, .travel-item-toggle) { word-break: keep-all; overflow-wrap: anywhere; }
+.journey-shell .schedule-day-heading { white-space: nowrap; margin-block: 8px 12px; padding-block: 8px 12px; }
+.journey-shell .schedule-order-note { margin-block: 8px 14px; }
+.journey-shell .travel-preparation li > button { align-items: flex-start; gap: 16px; padding: 16px 0; }
+.journey-shell .travel-preparation-title { flex: 1; }
+.journey-shell .travel-preparation-title strong { margin-top: 4px; line-height: 1.55; }
+.journey-shell .travel-preparation-due { flex: 0 0 auto; text-align: end; }
+.journey-shell .travel-preparation-due small { white-space: nowrap; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.journey-shell .travel-preparation .travel-planning-note { padding-top: 12px; }
+.journey-shell .journey-records-checklist .travel-item-toggle { background: transparent; border-color: transparent; color: var(--text-primary); padding: 8px 0; border-radius: 4px; }
+.journey-shell .journey-records-checklist .travel-item-toggle:hover,
+.journey-shell .journey-records-checklist .travel-item-toggle[aria-expanded="true"] { background: var(--primary-soft); }
+.journey-shell .journey-records-checklist .travel-item-toggle > span:nth-child(2) { line-height: 1.55; }
+@media (max-width: 479px) {
+  .journey-shell .travel-preparation li > button { flex-wrap: wrap; gap: 8px 12px; }
+  .journey-shell .travel-preparation-title { flex-basis: 100%; }
+  .journey-shell .travel-preparation-due { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; text-align: start; }
+  .journey-shell .travel-preparation-due small { margin-top: 0; }
+}
 @media (min-width: 1200px) {
   .journey-memory-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, .55fr); gap: 28px; align-items: start; }
   .journey-memory-body .journey-footprints { border-top: 0; padding-top: 0; }

@@ -6,8 +6,8 @@ export default function PreparationBoard({ data, now, onOpen }) {
   const items = preparationItems(data, now);
   const render = item => <li key={item.id}>
     <button type="button" onClick={() => onOpen(item.tab, item.row)}>
-      <span><small>{item.kind}</small><strong>{item.row.title}</strong></span>
-      <span><span className="travel-planning-deadline" data-state={item.state}>{item.label}</span>
+      <span className="travel-preparation-title"><small>{item.kind}</small><strong>{item.row.title}</strong></span>
+      <span className="travel-preparation-due"><span className="travel-planning-deadline" data-state={item.state}>{item.label}</span>
         {item.deadline && <small>{formatDateTime(typeof item.deadline === 'string' ? item.deadline : item.deadline.start)}</small>}</span>
     </button>
   </li>;

@@ -1,0 +1,3 @@
+/* Shared by timeline and map; available before the map's lazy chunk loads. */
+.route-date-choices { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; padding-block: 4px 8px; }
+.route-date-choices button { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
