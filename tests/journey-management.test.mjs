@@ -4,14 +4,41 @@ import { essentialsRows, recordSearch, completedFootprints } from '../src/essent
 import { readTripViewState, saveTripViewState } from '../src/tripViewState.js';
 const row = (id, status, extra = {}) => ({ id, title: `항목 ${id}`, fields: { 상태: status, ...extra } });
 
-test('essentials status and incomplete ordering keep original data and stable source order', () => {
+test('essentials always sort by status while keeping source data and filters intact', () => {
   const rows = [row('a', '완료'), row('b', '예정'), row('c', '취소'), row('d', '진행중'), row('e', null)];
   const original = structuredClone(rows);
-  assert.deepEqual(essentialsRows(rows, { status: '미완료' }).map(r => r.id), ['b', 'd', 'e']);
+  assert.deepEqual(essentialsRows(rows, { status: '미완료' }).map(r => r.id), ['d', 'b', 'e']);
   assert.deepEqual(essentialsRows(rows, { status: '완료' }).map(r => r.id), ['a']);
-  assert.deepEqual(essentialsRows(rows, { order: 'incomplete' }).map(r => r.id), ['b', 'd', 'e', 'a', 'c']);
-  assert.deepEqual(essentialsRows(rows), original);
+  assert.deepEqual(essentialsRows(rows, { order: 'incomplete' }).map(r => r.id), ['d', 'b', 'a', 'c', 'e']);
+  assert.deepEqual(essentialsRows(rows).map(r => r.id), ['d', 'b', 'a', 'c', 'e']);
   assert.deepEqual(rows, original);
+});
+
+test('active essentials sort deadlines within each status, with overdue first and no deadline last', () => {
+  const rows = [row('done', '완료', { 기한: '2026-01-01' }), row('planned-soon', '예정', { 기한: '2026-12-02' }),
+    row('active-none', '진행중'), row('active-later', '진행중', { 기한: '2026-12-06' }),
+    row('planned-none', '예정'), row('active-overdue', '진행중', { 기한: '2026-11-30' }),
+    row('planned-overdue', '예정', { 기한: '2026-11-29' })];
+  const copy = structuredClone(rows);
+  assert.deepEqual(essentialsRows(rows, { zone: 'Asia/Seoul' }).map(r => r.id),
+    ['active-overdue', 'active-later', 'active-none', 'planned-overdue', 'planned-soon', 'planned-none', 'done']);
+  assert.deepEqual(rows, copy);
+});
+
+test('deadline sorting respects timezone, time-of-day, all-day cutoff and stable ties', () => {
+  const rows = [row('all-day', '예정', { 기한: '2026-12-05' }),
+    { ...row('later', '예정'), deadline: { start: '2026-12-05T09:00', timeZone: 'Asia/Seoul' } },
+    { ...row('offset', '예정'), deadline: { start: '2026-12-04T23:30Z' } },
+    row('tie-a', '진행중', { 기한: '2026-12-04' }), row('tie-b', '진행중', { 기한: '2026-12-04' })];
+  assert.deepEqual(essentialsRows(rows, { zone: 'Asia/Seoul' }).map(r => r.id), ['tie-a', 'tie-b', 'offset', 'later', 'all-day']);
+  assert.deepEqual(essentialsRows(rows, { status: '예정', zone: 'Asia/Seoul' }).map(r => r.id), ['offset', 'later', 'all-day']);
+});
+
+test('invalid deadlines stay behind valid ones; completed and other statuses preserve source order', () => {
+  const rows = [row('bad', '예정', { 기한: '2026-02-30' }), row('tail', '예정', { 기한: '2026-12-05junk' }),
+    row('valid', '예정', { 기한: '2026-12-05' }), row('done-later', '완료', { 기한: '2026-12-08' }),
+    row('done-earlier', '완료', { 기한: '2026-12-01' }), row('canceled', '취소')];
+  assert.deepEqual(essentialsRows(rows).map(r => r.id), ['valid', 'bad', 'tail', 'done-later', 'done-earlier', 'canceled']);
 });
 test('shopping searches authored store, location, recommendation and memo without combining branch identities', () => {
   const a = row('a', '예정', { 매장: '廣州 지점', 메모: '현장 재고 미확인' });

@@ -531,6 +531,7 @@ test('detail verifies each data source and scopes every section to exactly one t
   const shoppingItem = row('shopping', {
     품목: title('기념품'), 여행: relation(tripId), 분류: { type: 'select', select: { name: '캐릭터·굿즈' } },
     구매예정일: { type: 'date', date: { start: '2026-12-05' } },
+    기한: { type: 'date', date: { start: '2026-12-04T10:00:00', time_zone: 'Asia/Macau' } },
     '관련 지출': relation(expense.id),
   });
   const rows = {
@@ -605,6 +606,7 @@ test('detail verifies each data source and scopes every section to exactly one t
   assert.equal(res.body.sections.shopping[0].title, '기념품');
   assert.equal(res.body.sections.shopping[0].fields.분류, '캐릭터·굿즈');
   assert.equal(res.body.sections.shopping[0].fields.구매예정일, '2026-12-05');
+  assert.deepEqual(res.body.sections.shopping[0].deadline, { start: '2026-12-04T10:00:00', end: null, timeZone: 'Asia/Macau' });
   assert.equal(res.body.sections.shopping[0].fields['관련 지출'], undefined);
   const movedShopping = res.body.sections.shopping[1];
   assert.equal(movedShopping.title, '택배 수령');

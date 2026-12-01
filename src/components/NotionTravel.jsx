@@ -356,7 +356,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
     }
   });
   const { expenseView, expensePeriod, expenseDrilldown, opened } = view;
-  const { query = '', category = null, costType = null, status = null, order = 'original' } = view.filters[tab] ?? {};
+  const { query = '', category = null, costType = null, status = null } = view.filters[tab] ?? {};
   useEffect(() => {
     if (!focusRecord.current) return;
     const element = document.getElementById(`record-${focusRecord.current}`);
@@ -402,7 +402,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
   let rows = filtered;
   if (tab === 'bookings') rows = sortByDisplayOrder(filtered, compareBookingUseDate);
   if (isExpenses) rows = sortByDisplayOrder(filtered);
-  if (['checklist', 'shopping'].includes(tab)) rows = essentialsRows(filtered, { status, order });
+  if (['checklist', 'shopping'].includes(tab)) rows = essentialsRows(filtered, { status, zone: tripCalendar(data.trip, now).zone });
   const selectTab = nextTab => {
     const group = journeyGroup(nextTab);
     if (group) setView(previous => ({ ...previous, navGroups: { ...previous.navGroups, [journeyGroup(tab).id]: tab, [group.id]: nextTab } }));
@@ -473,12 +473,12 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
                 </div>
               )}
               {!shoppingUnconfigured && !showRoute && <CollapsibleFilters key={tab} count={rows.length} total={historyItems.length}
-                summary={[query.trim() && `검색: ${query}`, category, isExpenses && costType, ['checklist', 'shopping'].includes(tab) && status, order === 'incomplete' && '미완료 먼저'].filter(Boolean).join(' · ')}>
+                summary={[query.trim() && `검색: ${query}`, category, isExpenses && costType, ['checklist', 'shopping'].includes(tab) && status].filter(Boolean).join(' · ')}>
               <RecordFilters query={query} category={category} costType={isExpenses ? costType : null}
                 status={['checklist', 'shopping'].includes(tab) ? status : null}
                 categories={categories} costTypes={costTypes} filterField={filterField} schedule={tab === 'schedule'}
                 total={historyItems.length} count={rows.length} onChange={setFilter} onReset={() => setFilter({ query: '', category: null, costType: null, status: null, order: 'original' })} />
-              {['checklist', 'shopping'].includes(tab) && !shoppingUnconfigured && <EssentialsControls rows={items} status={status} order={order} onChange={setFilter}
+              {['checklist', 'shopping'].includes(tab) && !shoppingUnconfigured && <EssentialsControls rows={items} status={status} onChange={setFilter}
                 collection={view.shoppingView === 'collection'} onCollectionChange={tab === 'shopping' ? collection => setView(previous => ({ ...previous, shoppingView: collection ? 'collection' : 'list' })) : undefined} />}
               </CollapsibleFilters>}
               {shoppingUnconfigured && <p className="travel-empty">쇼핑 리스트가 아직 연결되지 않았습니다.</p>}

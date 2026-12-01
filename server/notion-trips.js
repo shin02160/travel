@@ -312,7 +312,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           Object.assign(row, scheduleDetails(page));
           scheduleCityProperties.set(row.id, page.properties.도시);
         }
-        if (key === 'checklist') row.deadline = notionDate(page.properties.기한);
+        if (key === 'checklist' || key === 'shopping') row.deadline = notionDate(page.properties.기한);
         if (key === 'bookings' || key === 'expenses') {
           const order = page.properties['표시 순서'];
           row.displayOrder = order?.type === 'number' && Number.isFinite(order.number) ? order.number : null;
