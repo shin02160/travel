@@ -1,7 +1,7 @@
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
 @import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,600&display=swap');
 
-:root {
+.travel-reader {
   color-scheme: light;
   --bg-app: #f7f5f1;
   --surface: #fff;
@@ -357,7 +357,7 @@ body { margin: 0; font-size: 14px; }
 .travel-reader .travel-primary:hover:not(:disabled) { background: var(--primary-hover); }
 
 @media (min-width: 768px) {
-  :root {
+  .travel-reader {
     --brand-size: 32px;
     --trip-title-size: 24px;
     --section-title-size: 18px;

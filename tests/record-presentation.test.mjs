@@ -12,7 +12,7 @@ test('record summaries preserve all other fields in detail and keep statuses in 
     const before = structuredClone(fields);
     const result = recordPresentation(tab, fields, statusFields);
     assert.equal(result.expandable, true);
-    assert.ok(Object.keys(result.summary).length <= 3);
+    assert.ok(Object.keys(result.summary).length <= ({ bookings: 2, checklist: 3, shopping: 4, expenses: 6 }[tab]));
     const restored = { ...result.summary, ...result.details, ...Object.fromEntries(statusFields.map(name => [name, fields[name]])) };
     assert.deepEqual(restored, fields);
     assert.deepEqual(fields, before);

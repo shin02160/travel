@@ -13,8 +13,8 @@ function Choices({ label, options, selected, onSelect }) {
   </div>;
 }
 
-export default function RecordFilters({ query, category, costType, categories, costTypes, filterField, schedule, total, count, onChange, onReset }) {
-  const active = query.trim() || category !== null || costType !== null;
+export default function RecordFilters({ query, category, costType, status = null, categories, costTypes, filterField, schedule, total, count, onChange, onReset }) {
+  const active = query.trim() || category !== null || costType !== null || status !== null;
   return <div className="travel-record-filters">
     <label className="travel-reader-filter"><span className="travel-icon" aria-hidden="true"><Icon name="search" size={18} /></span>
       <input type="search" aria-label={schedule ? '장소·활동 검색' : '제목 검색'} placeholder={schedule ? '장소·활동 검색' : '제목 검색'} value={query} onChange={event => onChange({ query: event.target.value })} /></label>
@@ -26,6 +26,7 @@ export default function RecordFilters({ query, category, costType, categories, c
       {query.trim() && <button type="button" onClick={() => onChange({ query: '' })} aria-label={`검색어 ${query} 해제`}>검색: {query} ×</button>}
       {category !== null && <button type="button" onClick={() => onChange({ category: null })} aria-label={`${category} 분류 해제`}>{category} ×</button>}
       {costType !== null && <button type="button" onClick={() => onChange({ costType: null })} aria-label={`${costType} 비용구분 해제`}>{costType} ×</button>}
+      {status !== null && <button type="button" onClick={() => onChange({ status: null })} aria-label={`${status} 상태 해제`}>상태: {status} ×</button>}
     </div>}
   </div>;
 }

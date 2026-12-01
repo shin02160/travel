@@ -17,7 +17,7 @@ function Activity({ event, grouped }) {
 function Visit({ group, bookings, now, zone }) {
   const statuses = [...new Set(group.activities.map(row => row.fields.진행상태).filter(Boolean))];
   return <li className="schedule-stop" data-group-id={group.id} data-visit-number={group.number}>
-    <span className="schedule-stop-icon" aria-hidden="true"><Icon name={ICONS[group.row.fields.구분] ?? 'calendar'} size={16} /></span>
+    <span className="schedule-stop-icon" aria-hidden="true">{group.number ?? <Icon name={ICONS[group.row.fields.구분] ?? 'calendar'} size={16} />}</span>
     <details className="schedule-stop-card">
       <summary aria-label={`${group.row.title} 상세 정보`}>
         <span className="schedule-stop-meta"><span className="travel-number">{groupClock(group)}</span>
