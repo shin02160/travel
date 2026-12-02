@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
+import { analyticsPath, redactAnalyticsEvent } from '../travelAnalytics.js';
 import { Icon } from '../icons.jsx';
 import { datePart, tripCalendar } from '../todaySchedule.js';
 import { scheduleMatches } from '../scheduleIdentity.js';
@@ -575,6 +577,7 @@ export default function NotionTravel() {
   const content = useRef(null);
   const key = `${tripId ?? 'list'}:${revision}`;
   const current = result?.key === key ? result : null;
+  const pagePath = current?.data?.trips ? '/' : current?.data?.trip ? analyticsPath(tab) : current?.needsPin ? '/access' : null;
 
   useLayoutEffect(() => {
     content.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -665,6 +668,8 @@ export default function NotionTravel() {
   };
   return (
     <div className="travel-reader journey-shell" data-surface={tripId && tab !== 'overview' ? 'smart' : 'editorial'}>
+      <Analytics route={pagePath} path={pagePath} beforeSend={redactAnalyticsEvent}
+        mode={import.meta.env.PROD ? 'production' : 'development'} debug={false} />
       <a className="travel-skip" href="#travel-content" onClick={event => {
         event.preventDefault();
         document.getElementById('travel-content').focus();

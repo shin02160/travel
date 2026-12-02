@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "heic-decode": "2.1.0",
     "jpeg-js": "0.4.4",
     "leaflet": "1.9.4",
