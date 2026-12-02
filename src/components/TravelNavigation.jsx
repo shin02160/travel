@@ -7,6 +7,18 @@ export default function TravelNavigation({ tabs, icons, selected, onSelect, grou
   const subnav = useRef(null), chooser = useRef(null), dock = useRef(null);
   const focusSelection = useRef(false);
   useEffect(() => {
+    const closeOutside = event => {
+      const menu = chooser.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+    };
+  }, []);
+  useEffect(() => {
     const element = dock.current;
     const shell = element?.closest('.journey-shell');
     if (!shell) return;
@@ -50,9 +62,7 @@ export default function TravelNavigation({ tabs, icons, selected, onSelect, grou
       {current.tabs.filter(tab => Object.hasOwn(tabs, tab)).map(tab => <button key={tab} type="button" aria-current={selected === tab ? 'page' : undefined} aria-pressed={selected === tab} onClick={() => select(tab)}>
         <span className="travel-icon" aria-hidden="true"><Icon name={icons[tab]} size={18} /></span>{tabs[tab]}
       </button>)}
-    </nav><details className="journey-menu-chooser" ref={chooser} onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-    }} onKeyDown={event => {
+    </nav><details className="journey-menu-chooser" ref={chooser} onKeyDown={event => {
       if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary').focus(); }
     }}><summary>전체 메뉴</summary><div className="journey-menu-options">
       {JOURNEY_GROUPS.map(group => <section key={group.id}><h3>{group.label}</h3><div>{group.tabs.map(tab => <button type="button" key={tab} aria-current={selected === tab ? 'page' : undefined} onClick={() => select(tab)}>{tabs[tab]}</button>)}</div></section>)}
