@@ -68,8 +68,9 @@
   .journey-menu-options { position: absolute; z-index: 20; top: 100%; inset-inline: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-height: min(65dvh, 520px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); padding: 16px; border-radius: 8px; box-shadow: 0 6px 20px #252c321a; }
   .journey-shell .journey-menu-options h3 { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
   .journey-menu-options section > div { display: grid; gap: 4px; }
-  .journey-shell .journey-menu-options button { text-align: start; padding: 8px; font-size: 13px; }
-  .journey-shell .journey-menu-options button[aria-current="page"] { color: var(--primary); background: var(--primary-soft); }
+  .journey-shell .journey-menu-options :is(button, a) { display: flex; align-items: center; min-height: 44px; text-align: start; padding: 8px; font-size: 13px; color: var(--text-primary); text-decoration: none; border-radius: 6px; }
+  .journey-shell .journey-menu-options :is(button, a)[aria-current="page"] { color: var(--primary); background: var(--primary-soft); }
+  .journey-shell .journey-menu-options a:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 }
 @media (max-width: 767px) {
   .journey-shell .travel-bar { min-height: 64px; }

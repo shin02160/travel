@@ -6,6 +6,12 @@ export const JOURNEY_GROUPS = [
   { id: 'memories', label: '기록', icon: 'image', tabs: ['photos'] },
 ];
 export const journeyGroup = tab => JOURNEY_GROUPS.find(group => group.tabs.includes(tab));
+export function journeyTabHref(hash, tab) {
+  if (!journeyGroup(tab)) return null;
+  const params = new URLSearchParams(typeof hash === 'string' ? hash.replace(/^#/, '') : '');
+  params.set('tab', tab);
+  return `#${params}`;
+}
 export function groupDestination(group, selected, history = {}) {
   return group.tabs.includes(selected) ? selected : group.tabs.includes(history[group.id]) ? history[group.id] : group.tabs[0];
 }

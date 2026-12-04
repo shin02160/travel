@@ -79,7 +79,7 @@ async page => {
         await summary[method]();
         await summary.dispatchEvent('focusout',{relatedTarget:null});
         check(await menu.getAttribute('open')!==null, `Null focus target keeps menu open ${method} ${tab} ${width}`);
-        await options.getByRole('button',{name:label,exact:true})[method]();
+        await options.getByRole('link',{name:label,exact:true})[method]();
         await page.waitForURL(url=>url.hash.endsWith(`tab=${tab}`));
         check(await page.locator('.journey-subnav').getByRole('button',{name:label,exact:true}).getAttribute('aria-current')==='page', `Correct selected tab ${method} ${tab} ${width}`);
         check(await menu.getAttribute('open')===null, `Selection closes menu ${method} ${tab} ${width}`);
@@ -87,7 +87,7 @@ async page => {
       }
     }
     await summary.click();
-    await options.getByRole('button',{name:'예약',exact:true}).press('Enter');
+    await options.getByRole('link',{name:'예약',exact:true}).press('Enter');
     await page.waitForURL(url=>url.hash.includes('tab=bookings'));
     check(await menu.getAttribute('open')===null, `Keyboard selection navigates ${width}`);
     await summary.click(); await summary.press('Escape');
