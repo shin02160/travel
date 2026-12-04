@@ -37,6 +37,7 @@ import { tripBudgetValue } from '../tripBudget.js';
 import { lockTripEntry } from '../tripEntry.js';
 import TripBudgetSummary from './TripBudgetSummary.jsx';
 import CollapsibleFilters from './CollapsibleFilters.jsx';
+import SmartChecklist, { PreparationProgress } from './SmartChecklist.jsx';
 import './NotionTravel.css';
 import './JourneyEditorial.css';
 import './JourneyManagement.css';
@@ -132,17 +133,7 @@ function Mark({ name, size = 18 }) {
 }
 
 function ChecklistProgress({ items }) {
-  const complete = items.filter(item => item.fields.상태 === '완료').length;
-  return (
-    <div className="travel-progress">
-      {items.length ? (
-        <>
-          <p><strong>{complete}</strong> / {items.length} 완료</p>
-          <progress aria-label="체크리스트 진행률" max={items.length} value={complete} />
-        </>
-      ) : <p>등록된 항목이 없습니다.</p>}
-    </div>
-  );
+  return <PreparationProgress rows={items} />;
 }
 
 function OverviewBookings({ bookings, lodging = false }) {
@@ -346,7 +337,7 @@ function ExpenseTabs({ view, onChange }) {
   );
 }
 
-function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinRequired, now, lastRead }) {
+function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinRequired, now, lastRead, onSavingChange, onDataRefresh }) {
   const focusRecord = useRef(null);
   const gallery = useTripPhotos(data.trip.id);
   const coverPhoto = gallery.result?.data?.photos.find(photo => photo.id === gallery.result.data.coverId);
@@ -415,6 +406,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
     setView(previous => ({ ...previous,
       filters: { ...previous.filters, [nextTab]: { query: row.title, category: null } },
       opened: [...new Set([...previous.opened, `${row.sourceSection ?? nextTab}:${row.id}`])],
+      ...(nextTab === 'checklist' && { checklistSelected: row.id, checklistFilter: { ...previous.checklistFilter, query: row.title, group: '전체', state: '전체' } }),
     }));
     selectTab(nextTab);
   };
@@ -448,7 +440,11 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
         )}
         {tab === 'info' && <DestinationInfoTab key={`${data.trip.id}:${lastRead}`} trip={data.trip} now={now} />}
         {tab === 'photos' && (journeyStage(data.trip) === 'completed' ? <JourneyMemories trip={data.trip} rows={data.sections.schedule} now={now} gallery={gallery} onPinRequired={onPinRequired} /> : <TravelGallery {...gallery} onPinRequired={onPinRequired} />)}
-        {!['overview', 'today', 'packing', 'photos', 'info'].includes(tab) && (
+        {tab === 'checklist' && <SmartChecklist tripId={data.trip.id} rows={items} filter={view.checklistFilter}
+          onFilter={change => setView(previous => ({ ...previous, checklistFilter: { ...previous.checklistFilter, ...change } }))}
+          selectedId={view.checklistSelected} onSelect={id => setView(previous => ({ ...previous, checklistSelected: id }))}
+          onSavingChange={onSavingChange} onDataRefresh={onDataRefresh} renderBody={row => <RecordDetails key={`${row.id}:${row.version}`} tripId={data.trip.id} itemId={row.id} section="checklist" />} />}
+        {!['overview', 'today', 'packing', 'photos', 'info', 'checklist'].includes(tab) && (
           <section className="travel-section" aria-label={TABS[tab]}>
             <header className="travel-section-heading">
               <div><h2>{TABS[tab]}</h2>{!shoppingUnconfigured && !showStatistics && <p>{historyItems.length}개 항목</p>}</div>
@@ -573,6 +569,7 @@ export default function NotionTravel() {
   const [lastRead, setLastRead] = useState(null);
   const [enteringTrip, setEnteringTrip] = useState(null);
   const [entryError, setEntryError] = useState('');
+  const [savingChecklist, setSavingChecklist] = useState(false);
   const entryPending = useRef(false);
   const content = useRef(null);
   const key = `${tripId ?? 'list'}:${revision}`;
@@ -681,7 +678,7 @@ export default function NotionTravel() {
             <span className="travel-brand-title" lang="en">My Travel Hub<small>PLAN · EXPLORE · REMEMBER</small></span>
           </button>
           {current?.data && (
-            <button className="travel-secondary" onClick={refresh}><Mark name="sync" />새로고침</button>
+            <button className="travel-secondary" onClick={refresh} disabled={savingChecklist}><Mark name="sync" />새로고침</button>
           )}
         </div>
       </header>
@@ -704,6 +701,11 @@ export default function NotionTravel() {
         {current?.data?.trips && <JourneyCollection trips={current.data.trips} now={now} navigate={enterTrip} enteringTrip={enteringTrip} entryError={entryError} />}
         {current?.data?.trip && (
           <TripDetail key={tripId} data={current.data} tab={tab} selectedDate={selectedDate} now={now} lastRead={lastRead?.time}
+            onSavingChange={setSavingChecklist}
+            onDataRefresh={data => {
+              setResult(previous => previous?.data?.trip?.id === data.trip?.id ? { ...previous, data } : previous);
+              setLastRead({ tripId: data.trip.id, time: Date.now() });
+            }}
             onPinRequired={refresh}
             onSelectTab={next => navigate(tripId, next, true, selectedDate)}
             onDateChange={date => navigate(tripId, 'today', true, date)} />

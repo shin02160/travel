@@ -1,5 +1,6 @@
 import { datePart } from './todaySchedule.js';
 import { validGroupHistory } from './journeyNavigation.js';
+import { DEFAULT_CHECKLIST_FILTERS, MANAGEMENT } from './checklistModel.js';
 
 const TABS = ['overview', 'today', 'schedule', 'bookings', 'budgets', 'expenses', 'receipts', 'checklist', 'packing', 'shopping'];
 const ITEM_KEY = /^(bookings|checklist|shopping|expenses):[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -25,6 +26,13 @@ export function readTripViewState(tripId, storage) {
   const period = saved?.expensePeriod;
   const opened = Array.isArray(saved?.opened) ? saved.opened.filter(id => typeof id === 'string' && ITEM_KEY.test(id)) : [];
   return {
+    checklistFilter: Object.fromEntries(Object.entries(DEFAULT_CHECKLIST_FILTERS).map(([key, fallback]) => {
+      const value = saved?.checklistFilter?.[key];
+      const options = { group: ['기본', '전체', ...MANAGEMENT, '미분류'], state: ['미완료', '전체', '예정', '진행중', '완료'],
+        priority: ['', '필수', '중요', '선택', '미지정'], sort: ['priority', 'deadline'] };
+      return [key, typeof value === 'string' && value.length <= 500 && (!options[key] || options[key].includes(value)) ? value : fallback];
+    })),
+    checklistSelected: typeof saved?.checklistSelected === 'string' && ITEM_KEY.test(`checklist:${saved.checklistSelected}`) ? saved.checklistSelected : null,
     navGroups: validGroupHistory(saved?.navGroups),
     filters,
     scheduleView: saved?.scheduleView === 'map' ? 'map' : 'timeline',

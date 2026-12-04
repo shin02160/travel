@@ -8,6 +8,7 @@ import { tripPinConfig, tripSessionExpiry, tripSessionCandidate, prepareTripUnlo
 import { INFO_CATEGORIES } from '../src/destinationCities.js';
 import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos.js';
 import { bookingBriefing, notionDate, visitPlanning } from './travelPlanning.js';
+import { updateChecklist } from './checklist-write.js';
 
 const ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const SECTIONS = {
@@ -16,7 +17,7 @@ const SECTIONS = {
   budgets: ['예산항목', '분류', '예산 KRW', '사용금액', '잔액'],
   expenses: ['지출명', '분류', '비용구분', '결제일', '결제자', '결제수단', '정산여부', '통화', '현지 금액', '원화 확정액', '집계 금액'],
   receipts: ['영수증명', '처리상태'],
-  checklist: ['할 일', '분류', '상태', '단계', '기한'],
+  checklist: ['할 일', '분류', '상태', '단계', '기한', '우선순위', '관리 구분', '준비 완료', '메모', '매장', '위치', '유형'],
   shopping: ['품목', '분류', '유형', '상태', '우선순위', '구매방법', '매장', '위치', '추천품목', '구매예정일', '단계', '기한', '메모'],
 };
 const TRIP_FIELDS = ['여행명', '여행지', '여행기간', '상태', '메모', '총예산', '총지출', '잔여예산'];
@@ -114,7 +115,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
   if (itemRequest && (!tripId || !(coverRequest || photoRequest || otherItemRequest))) {
     return respond(res, 400, { error: 'invalid_item_request' });
   }
-  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : ['GET'];
+  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : recordRequest && itemSection === 'checklist' ? ['GET', 'PATCH'] : ['GET'];
   if (!methods.includes(req.method)) {
     res.setHeader('Allow', methods.join(', '));
     return respond(res, 405, { error: 'method_not_allowed' });
@@ -284,6 +285,10 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
       if (!belongsTo(item, source) || item.id !== itemId || !belongsToTrip(item, tripId)) {
         return respond(res, 404, { error: 'item_not_found' });
       }
+      if (req.method === 'PATCH') {
+        const [status, body] = await updateChecklist(req, item, { reader, source, tripId, token, fetcher, signal, behindVercel });
+        return respond(res, status, body);
+      }
       if (itemSection === 'bookings') return sendData({ fields: bookingDetails(item), sourceId: itemId });
       return sendData(await reader.readItemBody(itemId));
     }
@@ -313,6 +318,14 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           scheduleCityProperties.set(row.id, page.properties.도시);
         }
         if (key === 'checklist' || key === 'shopping') row.deadline = notionDate(page.properties.기한);
+        if (key === 'checklist') {
+          row.version = page.last_edited_time ?? null;
+          row.editable = Object.fromEntries([['priority', '우선순위', 'select'], ['status', '상태', 'status'], ['packed', '준비 완료', 'checkbox']]
+            .map(([key, name, type]) => [key, page.properties[name]?.type === type && typeof page.properties[name]?.id === 'string']));
+          row.parentIds = page.properties['상위 항목']?.relation?.map(link => link.id) ?? [];
+          row.hasChildren = Boolean(page.properties['하위 항목']?.relation?.length);
+          row.relationIncomplete = ['상위 항목', '하위 항목'].some(name => page.properties[name]?.has_more === true);
+        }
         if (key === 'bookings' || key === 'expenses') {
           const order = page.properties['표시 순서'];
           row.displayOrder = order?.type === 'number' && Number.isFinite(order.number) ? order.number : null;
@@ -344,6 +357,11 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     }
 
     if (checklistShopping.length) sections.shopping = [...(sections.shopping ?? []), ...checklistShopping];
+    const checklistIds = new Set(sections.checklist.map(row => row.id));
+    for (const row of sections.checklist) {
+      row.relationIncomplete ||= row.parentIds.some(id => !checklistIds.has(id));
+      row.parentIds = row.parentIds.filter(id => checklistIds.has(id));
+    }
 
     const bookingIds = new Set(sections.bookings.map(row => row.id));
     const scheduleIds = new Set(sections.schedule.map(row => row.id));

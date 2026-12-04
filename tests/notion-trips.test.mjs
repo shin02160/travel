@@ -65,6 +65,33 @@ const cookie = auth.headers['Set-Cookie'].split(';')[0];
 const expiresAt = Number(cookie.split('=')[1].split('.')[0]);
 const read = (url, fetcher) => request(url, fetcher, { headers: { cookie } });
 
+test('checklist PATCH requires verified trip PIN and exact source/trip ownership', async () => {
+  const item = row('checklist', { '할 일': title('QA 준비'), 여행: relation(tripId),
+    상태: { id: 'status', type: 'status', status: { name: '예정' } }, 분류: { type: 'select', select: { name: '서류' } } });
+  item.last_edited_time = '2026-12-04T00:00:00.000Z';
+  const target = `${path}?section=checklist&itemId=${item.id}`;
+  const body = { field: 'status', value: '완료', version: item.last_edited_time };
+  const writes = [];
+  const fetcher = async (url, init) => {
+    if (init.method === 'PATCH') { writes.push(init); return Response.json(item); }
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+    if (url.endsWith(`/pages/${item.id}`)) return Response.json(item);
+    return list([]);
+  };
+  assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: pinHeaders })).statusCode, 401);
+  assert.equal(writes.length, 0);
+  assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 200);
+  assert.equal(writes.length, 1);
+  item.properties.여행 = relation(otherTripId);
+  assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
+  item.properties.여행 = relation(tripId, otherTripId);
+  assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
+  item.properties.여행 = relation(tripId); item.parent.data_source_id = sources.shopping;
+  assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
+  assert.equal(writes.length, 1);
+  assert.equal((await request(`${path}?section=shopping&itemId=${item.id}`, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 405);
+});
+
 test('schedule cities and trip default resolve only inside the authenticated trip city relation', async () => {
   const config = { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource };
   const fixtureTrip = { ...trip, properties: { ...trip.properties,
