@@ -1,4 +1,4 @@
-import { formatDateTime } from '../dateDisplay.js';
+import { formatRecordDateTime } from '../dateDisplay.js';
 const won = value => value === null ? '—' : `₩${value.toLocaleString('ko-KR')}`;
 export default function ExpenseLedgerSummary({ stats, scoped = false }) {
   return <section className="journey-ledger-summary" aria-label="지출 집계 요약">
@@ -8,12 +8,12 @@ export default function ExpenseLedgerSummary({ stats, scoped = false }) {
   </section>;
 }
 
-export function ExpenseAmount({ row }) {
+export function ExpenseAmount({ row, tripZone }) {
   const fields = row.fields;
   return <div className="journey-expense-amount">
     <span className="journey-expense-currency">{fields.통화 || '통화 미등록'}</span>
     <strong className="travel-number">{Number.isFinite(fields['현지 금액']) ? fields['현지 금액'].toLocaleString('ko-KR') : '금액 미등록'}</strong>
     <p>원화 확정액 {Number.isFinite(fields['원화 확정액']) ? `₩${fields['원화 확정액'].toLocaleString('ko-KR')}` : '미등록'}</p>
-    <dl className="journey-expense-meta">{['결제일', '결제자', '결제수단'].filter(name => fields[name] !== null && fields[name] !== undefined && fields[name] !== '').map(name => <div key={name}><dt>{name}</dt><dd>{name === '결제일' ? formatDateTime(fields[name]) : fields[name]}</dd></div>)}</dl>
+    <dl className="journey-expense-meta">{['결제일', '결제자', '결제수단'].filter(name => fields[name] !== null && fields[name] !== undefined && fields[name] !== '').map(name => <div key={name}><dt>{name}</dt><dd>{name === '결제일' ? formatRecordDateTime(fields[name], row, tripZone, name) : fields[name]}</dd></div>)}</dl>
   </div>;
 }

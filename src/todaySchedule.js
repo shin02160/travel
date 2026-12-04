@@ -41,7 +41,7 @@ export function dateInZone(value, zone) {
   return `${year}-${month}-${localDay}`;
 }
 
-function localDateTime(stamp, zone) {
+export function localDateTime(stamp, zone) {
   const { year, month, day, hour, minute, second } = localParts(stamp, zone);
   return `${year}-${month}-${day}T${hour}:${minute}:${second}`;
 }
@@ -100,18 +100,30 @@ export function eventStamp(value, zone) {
 export function scheduleTiming(row, zone) {
   const [legacyStart, legacyEnd] = row.fields.일시?.split(' ~ ') ?? [];
   const { start = legacyStart, end = legacyEnd, allDay } = row.date ?? {};
-  const day = datePart(start);
+  let day = datePart(start);
   const hasTime = typeof start === 'string' && start.includes('T');
   const validTime = !hasTime || /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(start);
-  const time = !allDay && validTime ? start?.match(TIME)?.[1] : null;
+  let time = !allDay && validTime ? start?.match(TIME)?.[1] : null;
   const resolved = scheduleTimeZone(row, zone);
   const effectiveZone = resolved.zone;
   const stamp = day && time && !resolved.invalid ? eventStamp(start, effectiveZone) : null;
+  const endResolved = scheduleTimeZone(row, zone, 'end');
+  const endStamp = end && end.includes('T') && !endResolved.invalid ? eventStamp(end, endResolved.zone) : null;
+  // Local grouping and all displayed clocks derive from the same instant. Keep
+  // the source strings intact for range validation and diagnostics.
+  const localStart = stamp !== null && effectiveZone ? localDateTime(stamp, effectiveZone) : start;
+  const localEnd = endStamp !== null && endResolved.zone ? localDateTime(endStamp, endResolved.zone) : end;
+  if (stamp !== null && effectiveZone) {
+    day = datePart(localStart);
+    time = localStart.match(TIME)?.[1];
+  }
   const invalidEndTime = typeof end === 'string' && end.includes('T') && !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(end);
-  const invalidRange = end && (invalidEndTime || !datePart(end) || (day && datePart(end) < day) ||
-    (stamp !== null && end.includes('T') && eventStamp(end, effectiveZone) !== null && eventStamp(end, effectiveZone) < stamp));
+  const invalidRange = end && (invalidEndTime || !datePart(end) || (datePart(start) && datePart(end) < datePart(start) && (stamp === null || endStamp === null)) ||
+    (stamp !== null && end.includes('T') && endStamp !== null && endStamp < stamp));
   const issue = !day ? '날짜 미정' : !validTime ? '시간 오류' : invalidRange ? '일정 기간 오류' : time && stamp === null ? '시간대·시각 미확인' : null;
-  return { row, start, end, day, time, stamp: issue ? null : stamp, allDay, issue,
+  return { row, start, end, localStart, localEnd, endZone: endResolved.zone, endZoneLabel: endResolved.label,
+    endDay: datePart(localEnd), endTime: !allDay ? localEnd?.match(TIME)?.[1] : null,
+    day, time, stamp: issue ? null : stamp, allDay, issue,
     zone: effectiveZone, zoneLabel: resolved.label, zoneSource: resolved.source, zoneNotice: resolved.notice };
 }
 

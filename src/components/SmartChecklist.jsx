@@ -4,7 +4,7 @@ import { DEFAULT_CHECKLIST_FILTERS, MANAGEMENT, PRIORITIES, checklistDone, check
 import './SmartChecklist.css';
 import { checklistDue } from '../checklistTiming.js';
 import { smartChecklistGroups } from '../checklistSmart.js';
-import { formatDateTime } from '../dateDisplay.js';
+import { formatRecordDateTime } from '../dateDisplay.js';
 import ChecklistRow from './ChecklistRow.jsx';
 
 const errors = {
@@ -110,7 +110,7 @@ export default function SmartChecklist({ tripId, trip, rows: sourceRows, filter:
       <PriorityEditor row={row} busy={busy || pending} onSave={save} />
       {checklistDone(row) && <p>완료일 {row.fields.완료일 || '미확인'}</p>}
       {(!row.version || !row.editable?.[completionField(row)]) && <p>원본 속성을 확인해 주세요. 현재 이 항목의 완료 변경은 사용할 수 없습니다.</p>}
-      <dl>{['기한', '단계', '분류', '관리 구분', '매장', '위치', '구매방법', '구매예정일', '추천품목'].filter(name => row.fields[name]).map(name => <div key={name}><dt>{name}</dt><dd>{['기한', '구매예정일'].includes(name) ? formatDateTime(row.fields[name]) : row.fields[name]}</dd></div>)}</dl>
+      <dl>{['기한', '단계', '분류', '관리 구분', '매장', '위치', '구매방법', '구매예정일', '추천품목'].filter(name => row.fields[name]).map(name => <div key={name}><dt>{name}</dt><dd>{['기한', '구매예정일'].includes(name) ? formatRecordDateTime(row.fields[name], row, zone, name) : row.fields[name]}</dd></div>)}</dl>
       {row.fields.메모 && <p className="smart-checklist-note">{row.fields.메모}</p>}
       {row.bookingIds?.length > 0 && <section><h4>관련 예약</h4>{bookings.filter(booking => row.bookingIds.includes(booking.id)).map(booking => <button type="button" key={booking.id} onClick={() => onOpenBooking(booking)}>{booking.title}</button>)}</section>}
       {hierarchy.warnings.has(row.id) && <p role="status">상하위 관계를 확인해 주세요. 항목을 목록에 유지합니다.</p>}
@@ -130,7 +130,7 @@ export default function SmartChecklist({ tripId, trip, rows: sourceRows, filter:
     return <ul className="smart-checklist-list">{entries.map(row => <ChecklistRow key={row.id} row={row} done={checklistDone(row)} state={checklistState(row)} priority={priorityLabel(row)}
       disabled={busy || pending || !row.version || !row.editable?.[completionField(row)]} selected={selectedId === row.id}
       onComplete={() => complete(row)} onSelect={() => onSelect(selectedId === row.id ? null : row.id)} metaRight={dueBadge(row)}
-      meta={<>{formatDateTime(row.fields.기한).split(' ~ ').map((date, index) => <span className="smart-checklist-date" key={index}>{index > 0 && ' ~ '}{date}</span>)}{row.fields.기한 && row.fields.분류 && ' · '}{row.fields.분류}{management(row) === '미분류' && ' · 미분류'}</>}>
+      meta={<>{formatRecordDateTime(row.fields.기한, row, zone, '기한').split(' ~ ').map((date, index) => <span className="smart-checklist-date" key={index}>{index > 0 && ' ~ '}{date}</span>)}{row.fields.기한 && row.fields.분류 && ' · '}{row.fields.분류}{management(row) === '미분류' && ' · 미분류'}</>}>
       {!wide && selectedId === row.id && detail(row)}
     </ChecklistRow>)}</ul>;
   }

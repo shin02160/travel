@@ -746,7 +746,7 @@ test('booking expansion returns selected details for the unlocked trip without p
     여행: relation(tripId), 예약처: richText('호텔'), 장소: richText('현지 상호명'),
     '숙소 주소': richText('현지 주소'), '장소 주소': richText(' 현지 주소 '),
     예약금액: number(0), 통화: { type: 'select', select: { name: 'CNY' } },
-    취소기한: { type: 'date', date: { start: '2026-12-03T18:00:00+08:00' } },
+    취소기한: { type: 'date', date: { start: '2026-12-03T18:00:00+08:00', time_zone: 'Asia/Shanghai' } },
     '취소·환불 조건': richText('기한 전 무료 취소'),
     예약번호: richText('secret-booking-number'), 메모: richText('secret-memo'),
     '예약 URL': { type: 'url', url: 'https://example.org/secret-link' },
@@ -759,7 +759,9 @@ test('booking expansion returns selected details for the unlocked trip without p
   const res = await read(endpoint, fetchItem(row('bookings', attrs, itemId)));
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Cache-Control'], 'private, no-store');
-  assert.deepEqual(res.body, { expiresAt, sourceId: itemId, fields: {
+  assert.deepEqual(res.body, { expiresAt, sourceId: itemId, dateFields: {
+    취소기한: { start: '2026-12-03T18:00:00+08:00', end: null, timeZone: 'Asia/Shanghai' },
+  }, fields: {
     예약처: '호텔', 장소: '현지 상호명', '숙소 주소': '현지 주소', 통화: 'CNY', 예약금액: 0,
     취소기한: '2026-12-03T18:00:00+08:00', '취소·환불 조건': '기한 전 무료 취소',
   } });

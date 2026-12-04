@@ -1,5 +1,5 @@
 import { safeScheduleMapUrl } from '../mapLinks.js';
-import { formatDateTime } from '../dateDisplay.js';
+import { formatScheduleDateTime } from '../dateDisplay.js';
 import { useState } from 'react';
 import ExpandableText from './ExpandableText.jsx';
 import VisitPlanningDetails from './VisitPlanningDetails.jsx';
@@ -12,12 +12,12 @@ export default function ScheduleEventDetails({ row, bookings = [], label = '일�
   const timeZone = scheduleTimeZone(row, tripZone);
   const content = <>
     <dl className="travel-reader-fields">
-      {row.fields.일시 && <div><dt>일시</dt><dd>{formatDateTime(row.fields.일시)}</dd></div>}
+      {(row.fields.일시 || row.date?.start) && <div><dt>일시</dt><dd>{formatScheduleDateTime(row, tripZone)}</dd></div>}
       {row.fields.장소 && <div className="travel-field-wide"><dt>장소·주소</dt><dd>{row.fields.장소}</dd></div>}
       <div><dt>시간대</dt><dd>{timeZone.label}{timeZone.source && ` · ${timeZone.source}`}
         {timeZone.notice && <p>{timeZone.notice}</p>}</dd></div>
       {row.fields.구분 && <div><dt>구분</dt><dd>{row.fields.구분}</dd></div>}
-      <VisitPlanningDetails info={row.visitInfo} />
+      <VisitPlanningDetails info={row.visitInfo} timeZone={timeZone.zone} />
       {row.note && <div className="travel-field-wide"><dt>메모</dt><dd className="schedule-note"><ExpandableText key={row.note} text={row.note} /></dd></div>}
       {related.length > 0 && <div className="travel-field-wide"><dt>관련 예약</dt><dd><ul>{related.map(booking => <li key={booking.id}>{booking.title}</li>)}</ul></dd></div>}
     </dl>

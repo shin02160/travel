@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRIORITIES, priorityLabel } from '../checklistModel.js';
 import { SHOPPING_FILTER, SHOPPING_TYPES, shoppingRows, shoppingGroups, shoppingSummary,
   shoppingDone, shoppingCancelled, shoppingDate } from '../shoppingModel.js';
-import { formatDateTime } from '../dateDisplay.js';
+import { formatRecordDateTime } from '../dateDisplay.js';
 import ChecklistRow from './ChecklistRow.jsx';
 import { Icon } from '../icons.jsx';
 import './SmartChecklist.css';
@@ -91,7 +91,7 @@ export default function ShoppingChecklist({ trip, rows, filter: saved, onFilter,
       <ShoppingPriority row={row} disabled={disabled} onSave={save} />
       <p className="shopping-readonly">완료·해제와 중요도만 앱에서 변경합니다. 진행중·취소·분류·날짜는 Notion에서 변경해 주세요.</p>
       <dl>{['상태', '분류', '유형', '기한', '구매예정일', '단계', '매장', '구매방법', '위치', '추천품목'].filter(name => row.fields[name]).map(name =>
-        <div key={name}><dt>{name}</dt><dd>{['기한', '구매예정일'].includes(name) ? formatDateTime(row.fields[name]) : row.fields[name]}</dd></div>)}</dl>
+        <div key={name}><dt>{name}</dt><dd>{['기한', '구매예정일'].includes(name) ? formatRecordDateTime(row.fields[name], row, zone, name) : row.fields[name]}</dd></div>)}</dl>
       {row.fields.메모 && <p className="smart-checklist-note">{row.fields.메모}</p>}
       {shoppingCancelled(row) && <p>취소 항목은 진행률에서 제외됩니다. 재개는 Notion에서 상태를 변경해 주세요.</p>}
       {(!row.version || !row.editable?.status) && <p>갱신 정보 또는 상태 속성이 없어 완료 변경을 사용할 수 없습니다.</p>}

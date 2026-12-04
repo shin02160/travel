@@ -14,8 +14,8 @@ export function routeCoordinates(value) {
   return { lat: value.lat, lng: value.lng };
 }
 
-export function routeDates(rows, start, end) {
-  const dates = new Set(rows.map(row => scheduleTiming(row).day).filter(Boolean));
+export function routeDates(rows, start, end, zone) {
+  const dates = new Set(rows.map(row => scheduleTiming(row, zone).day).filter(Boolean));
   const validPeriod = Boolean(start && end && start === datePart(start) && end === datePart(end) && start <= end);
   let truncated = false;
   if (validPeriod) {
@@ -36,7 +36,7 @@ export function initialRouteDate({ dates, validPeriod }, { start, end, today }) 
 }
 
 export function buildRouteModel(scheduleRows, { date = 'all', zone, start, end } = {}) {
-  const calendar = routeDates(scheduleRows, start, end);
+  const calendar = routeDates(scheduleRows, start, end, zone);
   const days = new Map();
   for (const row of scheduleRows) {
     const event = scheduleTiming(row, zone);
