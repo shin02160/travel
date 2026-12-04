@@ -4,7 +4,7 @@ import { analyticsPath, redactAnalyticsEvent } from '../travelAnalytics.js';
 import { Icon } from '../icons.jsx';
 import { datePart, tripCalendar } from '../todaySchedule.js';
 import { scheduleMatches } from '../scheduleIdentity.js';
-import { formatDateTime, formatLocalTimestamp } from '../dateDisplay.js';
+import { formatRecordDateTime, formatLocalTimestamp } from '../dateDisplay.js';
 import { calculateExpenseStatistics, expenseCategory, expenseCostType } from '../expenseStatistics.js';
 import { compareBookingUseDate, sortByDisplayOrder } from '../displayOrder.js';
 import { readTripViewState, saveTripViewState } from '../tripViewState.js';
@@ -114,7 +114,7 @@ function settlementLabel(value) {
   return typeof value === 'boolean' ? (value ? '정산 완료' : '미정산') : value;
 }
 
-function Fields({ fields }) {
+function Fields({ fields, row, tripZone }) {
   return (
     <dl className="travel-reader-fields">
       {Object.entries(fields).map(([name, value]) => (
@@ -124,7 +124,7 @@ function Fields({ fields }) {
             ? `${WON_FIELDS.has(name) ? '₩' : ''}${value.toLocaleString('ko-KR')}${name === '현지 금액' && fields.통화 ? ` ${fields.통화}` : ''}`
             : name.includes('메모') && typeof value === 'string' && value
               ? <ExpandableText key={value} text={value} />
-              : (DATE_FIELDS.has(name) ? formatDateTime(value) : settlementLabel(value)) || '—'}</dd>
+              : (DATE_FIELDS.has(name) ? formatRecordDateTime(value, row, tripZone, name) : settlementLabel(value)) || '—'}</dd>
         </div>
       ))}
     </dl>
@@ -139,7 +139,7 @@ function ChecklistProgress({ items }) {
   return <PreparationProgress rows={items} />;
 }
 
-function OverviewBookings({ bookings, lodging = false }) {
+function OverviewBookings({ bookings, lodging = false, tripZone }) {
   const hasFlights = bookings.some(booking => booking.fields.예약유형 === '항공');
   const hasTrains = bookings.some(booking => booking.fields.예약유형 !== '항공');
   const title = lodging ? '숙소' : hasFlights && !hasTrains ? '항공편'
@@ -155,7 +155,7 @@ function OverviewBookings({ bookings, lodging = false }) {
                 <h4>{booking.title}</h4>
                 <StatusChips statuses={{ 예약상태: booking.fields.예약상태, 진행상태: booking.fields.진행상태 }} />
               </div>
-              <Fields fields={{ 이용일: booking.fields.이용일 }} />
+              <Fields fields={{ 이용일: booking.fields.이용일 }} row={booking} tripZone={tripZone} />
               {lodging ? (
                 <dl className="travel-lodging-address">
                   <dt>현지 상호명</dt>
@@ -217,8 +217,8 @@ function Overview({ data, onSelectTab, now, onOpenRecord, lastRead, gallery, onP
       </section>
       <section className="travel-overview-section" aria-label="이동과 숙소"><div className="journey-section-heading"><h2>이동·숙소</h2><button className="travel-link-button" onClick={() => onSelectTab('bookings')}>예약 {bookings.length}건 보기 <Mark name="arrowRight" /></button></div>
       <div className="travel-card-grid travel-overview-bookings">
-        {transport.length > 0 && <OverviewBookings bookings={transport} />}
-        {lodgings.length > 0 && <OverviewBookings lodging bookings={lodgings} />}
+        {transport.length > 0 && <OverviewBookings bookings={transport} tripZone={calendar.zone} />}
+        {lodgings.length > 0 && <OverviewBookings lodging bookings={lodgings} tripZone={calendar.zone} />}
       </div>
       {(!transport.length || !lodgings.length) && <p className="journey-overview-empty-note">{!transport.length && '등록된 항공·기차 정보가 없습니다.'}{!transport.length && !lodgings.length && ' '}{!lodgings.length && '등록된 숙소 정보가 없습니다.'}</p>}
       </section>
@@ -253,7 +253,7 @@ function ItemBlocks({ blocks }) {
   );
 }
 
-function RecordDetails({ tripId, itemId, section }) {
+function RecordDetails({ tripId, itemId, section, row, tripZone }) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
 
@@ -287,7 +287,7 @@ function RecordDetails({ tripId, itemId, section }) {
   if (section === 'bookings') {
     return (
       <>
-        {Object.keys(fields).length ? <Fields fields={fields} /> : <p>등록된 세부 정보가 없습니다.</p>}
+        {Object.keys(fields).length ? <Fields fields={fields} row={{ ...row, fields, dateFields: result.data.dateFields }} tripZone={tripZone} /> : <p>등록된 세부 정보가 없습니다.</p>}
       </>
     );
   }
@@ -302,16 +302,16 @@ function RecordDetails({ tripId, itemId, section }) {
   );
 }
 
-function RecordList({ rows, tab, tripId, opened, onToggle, collection = false }) {
+function RecordList({ rows, tab, tripId, opened, onToggle, collection = false, tripZone }) {
   const statusFields = STATUS_FIELDS[tab] ?? [];
   return (
     <ul className={`travel-card-grid travel-reader-list travel-record-list journey-records-${tab}${collection ? ' journey-text-collection' : ''}`}>
       {rows.map(row => {
         const itemKey = `${row.sourceSection ?? tab}:${row.id}`;
         const icon = tab === 'bookings' ? row.fields.예약유형 === '항공' ? 'plane' : row.fields.예약유형 === '숙소' ? 'hotel' : 'train' : TAB_ICONS[tab];
-        return <RecordCard key={row.id} row={row} tab={tab} icon={icon} statusFields={statusFields} fieldsComponent={Fields}
-          summaryContent={tab === 'bookings' ? <BookingSummary row={row} /> : tab === 'expenses' ? <ExpenseAmount row={row} /> : undefined}
-          renderDetails={item => <RecordDetails tripId={tripId} itemId={item.id} section={item.sourceSection ?? tab} />}
+        return <RecordCard key={row.id} row={row} tab={tab} icon={icon} statusFields={statusFields} fieldsComponent={Fields} tripZone={tripZone}
+          summaryContent={tab === 'bookings' ? <BookingSummary row={row} tripZone={tripZone} /> : tab === 'expenses' ? <ExpenseAmount row={row} tripZone={tripZone} /> : undefined}
+          renderDetails={item => <RecordDetails tripId={tripId} itemId={item.id} row={item} tripZone={tripZone} section={item.sourceSection ?? tab} />}
           open={opened.includes(itemKey)} onToggle={() => onToggle(itemKey)} />;
       })}
     </ul>
@@ -494,7 +494,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
               {tab === 'schedule' && <ItineraryWorkspace trip={data.trip} rows={items} bookings={data.sections.bookings} now={now} mode={view.scheduleView}
                 onModeChange={scheduleView => setView(previous => ({ ...previous, scheduleView }))} date={view.routeDate ?? 'all'} query={query}
                 onDateChange={routeDate => setView(previous => ({ ...previous, routeDate }))} />}
-              {!showStatistics && tab !== 'schedule' && rows.length > 0 && <RecordList rows={rows} tab={tab} tripId={data.trip.id}
+              {!showStatistics && tab !== 'schedule' && rows.length > 0 && <RecordList rows={rows} tab={tab} tripId={data.trip.id} tripZone={tripCalendar(data.trip, now).zone}
                 opened={opened} onToggle={toggleItem} collection={tab === 'shopping' && view.shoppingView === 'collection'} />}
             </div>
           </section>

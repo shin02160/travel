@@ -316,7 +316,14 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
         const [status, body] = await updateChecklist(req, item, { reader, source, tripId, token, fetcher, signal, behindVercel, zone });
         return respond(res, status, body);
       }
-      if (itemSection === 'bookings') return sendData({ fields: bookingDetails(item), sourceId: itemId });
+      if (itemSection === 'bookings') {
+        const fields = bookingDetails(item);
+        const dateFields = Object.fromEntries(Object.keys(fields).flatMap(name => {
+          const date = notionDate(item.properties[name]);
+          return date ? [[name, date]] : [];
+        }));
+        return sendData({ fields, dateFields, sourceId: itemId });
+      }
       return sendData(await reader.readItemBody(itemId));
     }
 

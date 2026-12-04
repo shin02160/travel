@@ -12,6 +12,8 @@ export function overviewTransport({ bookings = [], schedule = [] }) {
     !(row.bookingIds ?? []).some(id => ids.has(id))).map(row => ({
     id: `schedule:${row.id}`,
     title: row.title,
+    date: row.date,
+    city: row.city,
     fields: { 이용일: row.fields.일시, 진행상태: row.fields.진행상태 },
     location: row.fields.장소,
   }));

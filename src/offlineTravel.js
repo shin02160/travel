@@ -1,6 +1,6 @@
 import { buildScheduleTimeline, groupClock, scheduleClock } from './scheduleTimelineModel.js';
 import { tripCalendar } from './todaySchedule.js';
-import { formatDateTime } from './dateDisplay.js';
+import { formatDateTime, formatRecordDateTime, formatScheduleDateTime } from './dateDisplay.js';
 import { scheduleTimeZone } from './scheduleTimeZone.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -19,7 +19,7 @@ export function renderOfflineTravel(data, { savedAt = Date.now(), lastRead } = {
     const v = row.visitInfo ?? {};
     const timezone = scheduleTimeZone(row, zone);
     const related = bookings.filter(b => row.bookingIds?.includes(b.id)).map(b => b.title).join(' · ');
-    return `<dl>${line('일시', formatDateTime(row.fields.일시))}${line('활동', row.activity)}${line('장소·주소', row.fields.장소)}${line('상태', row.fields.진행상태)}${line('시간대', timezone.label)}${line('시간대 기준', timezone.source)}${line('시간대 안내', timezone.notice)}${line('영업시간', v.hours)}${line('휴무일', v.closed)}${line('예상 비용', v.cost)}${line('이동수단', v.transport)}${line('소요시간', v.duration)}${line('정보 확인일', v.checkedAt?.start)}${line('메모', row.note)}${line('관련 예약', related)}</dl>`;
+    return `<dl>${line('일시', formatScheduleDateTime(row, zone))}${line('활동', row.activity)}${line('장소·주소', row.fields.장소)}${line('상태', row.fields.진행상태)}${line('시간대', timezone.label)}${line('시간대 기준', timezone.source)}${line('시간대 안내', timezone.notice)}${line('영업시간', v.hours)}${line('휴무일', v.closed)}${line('예상 비용', v.cost)}${line('이동수단', v.transport)}${line('소요시간', v.duration)}${line('정보 확인일', formatDateTime(v.checkedAt?.start, { timeZone: v.checkedAt?.timeZone ?? timezone.zone }))}${line('메모', row.note)}${line('관련 예약', related)}</dl>`;
   };
   const record = entry => `<article class="connection"><h4>${escape(scheduleClock(entry.source))} · ${escape(entry.source.row.title)}</h4>${info(entry.source.row)}</article>`;
   const alternative = ({ row }) => {
@@ -37,7 +37,7 @@ export function renderOfflineTravel(data, { savedAt = Date.now(), lastRead } = {
     <h1>${escape(data.trip.title)}</h1><p>${escape(data.trip.fields.여행기간)} · ${escape(data.trip.fields.여행지)}</p>
     <aside class="notice"><strong>개인 보관용 오프라인 요약 · PIN 보호 없음</strong><p>이 파일을 가진 사람은 내용을 볼 수 있습니다. 보관·공유에 유의해 주세요. Notion 변경은 자동 반영되지 않습니다.</p><p>마지막 조회: ${escape(timestamp(lastRead))}<br>저장: ${escape(timestamp(savedAt))}<br>여행 시간대: ${escape(zone ?? '확인 필요')}</p><p>텍스트만 포함합니다. 실시간 날씨·지도·사진은 포함하지 않습니다. 인쇄는 브라우저 메뉴를 사용해 주세요.</p></aside>
     ${data.trip.fields.메모 ? `<section><h2>여행 메모</h2><dl>${line('메모', data.trip.fields.메모)}</dl></section>` : ''}
-    <section><h2>예약·숙소</h2>${bookings.length ? bookings.map(row => `<article><h3>${escape(row.title)}</h3><dl>${line('유형', row.fields.예약유형)}${line('예약 상태', row.fields.예약상태)}${line('이용일', formatDateTime(row.fields.이용일))}${line('현지 상호', row.briefing?.location ?? row.location)}${line('현지 주소', row.briefing?.address ?? row.address)}${line('예약기한', formatDateTime(row.briefing?.reservationDeadline?.start))}${line('취소기한', formatDateTime(row.briefing?.cancellationDeadline?.start))}</dl></article>`).join('') : '<p>등록된 예약이 없습니다.</p>'}</section>
+    <section><h2>예약·숙소</h2>${bookings.length ? bookings.map(row => `<article><h3>${escape(row.title)}</h3><dl>${line('유형', row.fields.예약유형)}${line('예약 상태', row.fields.예약상태)}${line('이용일', formatRecordDateTime(row.fields.이용일, row, zone, '이용일'))}${line('현지 상호', row.briefing?.location ?? row.location)}${line('현지 주소', row.briefing?.address ?? row.address)}${line('예약기한', formatRecordDateTime(row.briefing?.reservationDeadline?.start, row, zone, '예약기한'))}${line('취소기한', formatRecordDateTime(row.briefing?.cancellationDeadline?.start, row, zone, '취소기한'))}</dl></article>`).join('') : '<p>등록된 예약이 없습니다.</p>'}</section>
     <h2>일정</h2>${itinerary || '<p>등록된 일정이 없습니다.</p>'}
     </main></body></html>`;
 }

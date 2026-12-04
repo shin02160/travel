@@ -1,14 +1,16 @@
 import { preparationItems } from '../travelPlanning.js';
-import { formatDateTime } from '../dateDisplay.js';
+import { formatRecordDateTime } from '../dateDisplay.js';
 import './TravelPlanning.css';
+import { tripCalendar } from '../todaySchedule.js';
 
 export default function PreparationBoard({ data, now, onOpen }) {
   const items = preparationItems(data, now);
+  const { zone } = tripCalendar(data.trip, now);
   const render = item => <li key={item.id}>
     <button type="button" onClick={() => onOpen(item.tab, item.row)}>
       <span className="travel-preparation-title"><small>{item.kind}</small><strong>{item.row.title}</strong></span>
       <span className="travel-preparation-due"><span className="travel-planning-deadline" data-state={item.state}>{item.label}</span>
-        {item.deadline && <small>{formatDateTime(typeof item.deadline === 'string' ? item.deadline : item.deadline.start)}</small>}</span>
+        {item.deadline && <small>{formatRecordDateTime(typeof item.deadline === 'string' ? item.deadline : item.deadline.start, { ...item.row, dateFields: { 기한: typeof item.deadline === 'string' ? null : item.deadline } }, zone, '기한')}</small>}</span>
     </button>
   </li>;
   return <section className="travel-reader-card travel-preparation" aria-label="준비와 예약 마감">

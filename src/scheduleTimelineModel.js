@@ -4,10 +4,11 @@ import { scheduleMatches } from './scheduleIdentity.js';
 
 export function scheduleClock(event) {
   if (!event.time) return event.allDay ? '종일' : '시간 미정';
-  const endDay = datePart(event.end), endTime = event.end?.match(/T(\d{2}:\d{2})/)?.[1];
-  if (!endTime || event.issue || (endDay === event.day && endTime === event.time)) return event.time;
+  const endDay = event.endDay ?? datePart(event.end), endTime = event.endTime ?? event.end?.match(/T(\d{2}:\d{2})/)?.[1];
+  const mixedZones = event.zoneLabel && event.endZoneLabel && event.zoneLabel !== event.endZoneLabel;
+  if (!endTime || event.issue || (!mixedZones && endDay === event.day && endTime === event.time)) return event.time;
   const days = endDay && event.day ? Math.round((Date.parse(endDay) - Date.parse(event.day)) / 86400000) : 0;
-  return `${event.time}–${days > 0 ? `${days === 1 ? '익일' : `${days}일 후`} ` : ''}${endTime}`;
+  return `${event.time}${mixedZones ? ` (${event.zoneLabel})` : ''}–${days > 0 ? `${days === 1 ? '익일' : `${days}일 후`} ` : ''}${endTime}${mixedZones ? ` (${event.endZoneLabel})` : ''}`;
 }
 
 export function groupClock(group) {

@@ -3,7 +3,7 @@ import { Icon } from '../icons.jsx';
 import { recordPresentation } from '../recordPresentation.js';
 import StatusChips from './StatusChips.jsx';
 
-export default function RecordCard({ row, tab, icon, statusFields = [], open, onToggle, fieldsComponent: Fields, renderDetails, summaryContent }) {
+export default function RecordCard({ row, tab, icon, statusFields = [], open, onToggle, fieldsComponent: Fields, renderDetails, summaryContent, tripZone }) {
   const bodyId = useId();
   const { expandable, summary, details } = recordPresentation(tab, row.fields, statusFields);
   const statuses = Object.fromEntries(statusFields.map(field => [field, typeof row.fields[field] === 'boolean'
@@ -18,10 +18,10 @@ export default function RecordCard({ row, tab, icon, statusFields = [], open, on
       </button> : <><span className="travel-icon" aria-hidden="true"><Icon name={icon} size={18} /></span><span>{row.title}</span></>}</h3>
       <StatusChips statuses={statuses} />
     </div>
-    {summaryContent ?? (Object.keys(summary).length > 0 && <Fields fields={summary} />)}
+    {summaryContent ?? (Object.keys(summary).length > 0 && <Fields fields={summary} row={row} tripZone={tripZone} />)}
     {expandable && <div id={bodyId} className="travel-item-body" hidden={!open}>
       {open && <>
-        {Object.keys(details).length > 0 && <Fields fields={details} />}
+        {Object.keys(details).length > 0 && <Fields fields={details} row={row} tripZone={tripZone} />}
         {hasRemoteBody && renderDetails(row)}
       </>}
     </div>}

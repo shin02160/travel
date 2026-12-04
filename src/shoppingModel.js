@@ -1,6 +1,6 @@
 import { checklistRows, priorityLabel } from './checklistModel.js';
 import { checklistDue } from './checklistTiming.js';
-import { formatDateTime } from './dateDisplay.js';
+import { formatRecordDateTime } from './dateDisplay.js';
 
 export const SHOPPING_CATEGORIES = ['캐릭터·굿즈', '뷰티', '식품·차', '커피·차·음료', '생활·잡화', '의류·패션', '공연·팬용품', '온라인·배송', '기타'];
 export const SHOPPING_TYPES = ['구매품목', '방문매장', '준비·배송'];
@@ -37,9 +37,9 @@ export function shoppingGroups(rows) {
 export function shoppingDate(row, now, zone) {
   if (row.deadline?.start || row.fields.기한) {
     const due = shoppingCancelled(row) ? null : checklistDue({ ...row, fields: { ...row.fields, 분류: null } }, now, zone);
-    return { text: formatDateTime(row.fields.기한 || [row.deadline.start, row.deadline.end].filter(Boolean).join(' ~ ')), due, kind: 'deadline' };
+    return { text: formatRecordDateTime(row.fields.기한 || [row.deadline.start, row.deadline.end].filter(Boolean).join(' ~ '), row, zone, '기한'), due, kind: 'deadline' };
   }
   const planned = row.purchaseDate?.start || row.fields.구매예정일;
-  return planned ? { text: `구매 예정 ${formatDateTime(row.fields.구매예정일 || [row.purchaseDate.start, row.purchaseDate.end].filter(Boolean).join(' ~ '))}`, due: null, kind: 'planned' }
+  return planned ? { text: `구매 예정 ${formatRecordDateTime(row.fields.구매예정일 || [row.purchaseDate.start, row.purchaseDate.end].filter(Boolean).join(' ~ '), row, zone, '구매예정일')}`, due: null, kind: 'planned' }
     : { text: '기한 미지정', due: null, kind: 'none' };
 }
