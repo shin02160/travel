@@ -6,7 +6,7 @@ import { loadCities, citiesForPage, publicCity, CityError } from './notion-citie
 import { linkedCity, tripCityCalendar } from './schedule-cities.js';
 import { tripPinConfig, tripSessionExpiry, tripSessionCandidate, prepareTripUnlock, unlockTrip, lockTrip } from './trip-pin.js';
 import { INFO_CATEGORIES } from '../src/destinationCities.js';
-import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos.js';
+import { fetchPhoto, galleryPhotos, receiptImages, selectCover, sendPhoto } from './trip-photos.js';
 import { bookingBriefing, notionDate, visitPlanning } from './travelPlanning.js';
 import { updateChecklist } from './checklist-write.js';
 import { updatePacking } from './packing-write.js';
@@ -119,10 +119,12 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
   const photoRequest = itemSections.length === 1 && itemSection === 'photos' && !itemIds.length && !cityIds.length &&
     (!photoParams || (photoIds.length === 1 && ID.test(photoIds[0]) &&
       photoFiles.length === 1 && /^(0|[1-9][0-9]{0,5})$/.test(photoFiles[0])));
+  const receiptRequest = itemSections.length === 1 && itemSection === 'receipts' && !photoIds.length && !cityIds.length &&
+    itemIds.length === 1 && ID.test(itemIds[0]) && photoFiles.length === 1 && /^(0|[1-9][0-9]{0,5})$/.test(photoFiles[0]);
   const coverRequest = itemSections.length === 1 && itemSection === 'cover' &&
     [...url.searchParams.keys()].every(key => key === 'section' || key === 'tripId');
   const otherItemRequest = !photoParams && (infoRequest || (!cityIds.length && (packingRequest || recordRequest)));
-  if (itemRequest && (!tripId || !(coverRequest || photoRequest || otherItemRequest))) {
+  if (itemRequest && (!tripId || !(coverRequest || photoRequest || receiptRequest || otherItemRequest))) {
     return respond(res, 400, { error: 'invalid_item_request' });
   }
   const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : (recordRequest && ['checklist', 'shopping'].includes(itemSection)) || packingRequest ? ['GET', 'PATCH'] : ['GET'];
@@ -210,6 +212,20 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
       if (req.method === 'POST') return unlockTrip(req, res, respond, tripId, config, env, fetcher, behindVercel, preparedPin);
       expiresAt = tripSessionExpiry(req, tripId, config);
       if (!expiresAt) return respond(res, 401, { error: 'trip_pin_required' });
+    }
+
+    if (receiptRequest) {
+      const itemId = itemIds[0].toLowerCase();
+      const image = await fetchPhoto(async () => {
+        const page = await readPage(itemId);
+        return belongsTo(page, sources.receipts) && page.id === itemId && belongsToTrip(page, tripId) ? page : null;
+      }, Number(photoFiles[0]), fetcher, signal, { propertyName: '증빙 이미지' });
+      if (!image) return respond(res, 404, { error: 'receipt_image_not_found' });
+      if (expiresAt * 1000 <= Date.now()) {
+        await image.response.body.cancel();
+        return respond(res, 401, { error: 'trip_pin_required' });
+      }
+      return await sendPhoto(res, image);
     }
 
     if (coverRequest) {
@@ -385,6 +401,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           }
         }
         if (expenses) {
+          row.images = receiptImages(page, tripId);
           const related = page.properties['관련 지출'];
           row.fields['관련 지출'] = related?.type === 'relation' && Array.isArray(related.relation)
             ? related.relation.map(entry => expenses.get(entry.id)).filter(Boolean).join(', ')

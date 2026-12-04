@@ -23,6 +23,7 @@ import ExpandableText from './ExpandableText.jsx';
 import PreparationBoard from './PreparationBoard.jsx';
 import OfflineSummaryExport from './OfflineSummaryExport.jsx';
 import RecordCard from './RecordCard.jsx';
+import ReceiptImages from './ReceiptImages.jsx';
 import RecordFilters from './RecordFilters.jsx';
 import JourneyCollection from './JourneyCollection.jsx';
 import JourneyHero from './JourneyHero.jsx';
@@ -312,7 +313,9 @@ function RecordList({ rows, tab, tripId, opened, onToggle, collection = false, t
         return <RecordCard key={row.id} row={row} tab={tab} icon={icon} statusFields={statusFields} fieldsComponent={Fields} tripZone={tripZone}
           summaryContent={tab === 'bookings' ? <BookingSummary row={row} tripZone={tripZone} /> : tab === 'expenses' ? <ExpenseAmount row={row} tripZone={tripZone} /> : undefined}
           renderDetails={item => <RecordDetails tripId={tripId} itemId={item.id} row={item} tripZone={tripZone} section={item.sourceSection ?? tab} />}
-          open={opened.includes(itemKey)} onToggle={() => onToggle(itemKey)} />;
+          open={opened.includes(itemKey)} onToggle={() => onToggle(itemKey)}>
+          {tab === 'receipts' && <ReceiptImages images={row.images} title={row.title} />}
+        </RecordCard>;
       })}
     </ul>
   );
@@ -471,7 +474,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
             <div id={isExpenses ? 'expense-panel-history' : undefined} role={isExpenses ? 'tabpanel' : undefined}
               aria-labelledby={isExpenses ? 'expense-tab-history' : undefined} hidden={showStatistics}>
               {ledgerStats && <ExpenseLedgerSummary stats={ledgerStats} scoped={expenseDrilldown} />}
-              {tab === 'receipts' && <p className="journey-readonly-note">연결된 영수증 정보만 표시합니다. 처리 상태와 관련 지출은 원본 기준입니다.</p>}
+              {tab === 'receipts' && <p className="journey-readonly-note">영수증 이미지를 누르면 크게 볼 수 있습니다. 처리 상태와 관련 지출은 원본 기준입니다.</p>}
               {isExpenses && expenseDrilldown && (
                 <div className="expense-stats-history-scope">
                   <p>통계 집계 범위 · {expensePeriod.start || expensePeriod.end
