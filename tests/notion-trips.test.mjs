@@ -875,3 +875,92 @@ test('429 honors Retry-After and upstream failures never look like empty data', 
   const loop = await read('/api/trips', async () => list([], 'same'));
   assert.equal(loop.statusCode, 502);
 });
+
+test('receipts expose only protected image routes and enforce PIN, source and exact trip isolation', async () => {
+  const itemId = randomUUID();
+  const signedUrl = 'https://s3.us-west-2.amazonaws.com/prod-files-secure/receipt.png?signature=fixture';
+  const attachment = { name: 'receipt.png', type: 'file', file: { url: signedUrl, expiry_time: new Date(Date.now() + 60000).toISOString() } };
+  const receipt = row('receipts', { 여행: relation(tripId), 영수증명: title('식사 영수증'),
+    '증빙 이미지': { type: 'files', files: [attachment, { type: 'external', name: 'external.png', external: { url: 'https://example.org/private.png' } }] } }, itemId);
+  const url = `${path}?section=receipts&itemId=${itemId}&file=0`;
+  const never = () => assert.fail('must not fetch an image or Notion without access');
+  assert.equal((await request(url, never)).statusCode, 401);
+  assert.equal((await request(url, never, { method: 'PATCH' })).statusCode, 405);
+  for (const suffix of ['&file=1', '&photoId=' + itemId, '&city=MO_MACAU']) {
+    assert.equal((await read(url + suffix, never)).statusCode, 400);
+  }
+  const listing = await read(path, async target => target.endsWith(`/pages/${tripId}`) ? Response.json(trip)
+    : list(target.endsWith(`/data_sources/${sources.receipts}/query`) ? [receipt] : []));
+  assert.equal(listing.statusCode, 200);
+  const images = listing.body.sections.receipts[0].images;
+  assert.equal(images[0].src, url);
+  assert.equal(images[1].src, null);
+  assert.ok(!JSON.stringify(listing.body).includes('signature='));
+  assert.ok(!JSON.stringify(listing.body).includes('s3.us-west-2.amazonaws.com'));
+  for (const page of [
+    { ...receipt, properties: { ...receipt.properties, 여행: relation(otherTripId) } },
+    { ...receipt, properties: { ...receipt.properties, 여행: relation(tripId, otherTripId) } },
+    { ...receipt, parent: { type: 'data_source_id', data_source_id: sources.expenses } },
+    { ...receipt, archived: true },
+  ]) {
+    const result = await read(url, async target => {
+      if (target.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+      assert.ok(target.endsWith(`/pages/${itemId}`));
+      return Response.json(page);
+    });
+    assert.equal(result.statusCode, 404);
+  }
+});
+
+test('receipt images stream privately and refresh expired Notion attachments without changing data', async () => {
+  const itemId = randomUUID();
+  const url = `${path}?section=receipts&itemId=${itemId}&file=0`;
+  const signed = version => `https://s3.us-west-2.amazonaws.com/prod-files-secure/receipt.png?version=${version}`;
+  for (const expired of [false, true]) {
+    let pageReads = 0;
+    const downloads = [], chunks = [];
+    const output = new Writable({ write(chunk, encoding, done) { chunks.push(chunk); done(); } });
+    output.setHeader = (key, value) => { output.headers ??= {}; output.headers[key] = value; };
+    const fetcher = async (target, init) => {
+      if (target.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+      if (target.endsWith(`/pages/${itemId}`)) {
+        const first = ++pageReads === 1;
+        return Response.json(row('receipts', { 여행: relation(tripId), 영수증명: title('영수증'),
+          '증빙 이미지': { type: 'files', files: [{ name: 'receipt.png', type: 'file', file: {
+            url: signed(first ? 'old' : 'new'), expiry_time: new Date(Date.now() + (first && expired ? -1000 : 60000)).toISOString(),
+          } }] } }, itemId));
+      }
+      downloads.push(target);
+      assert.equal(init.redirect, 'error');
+      return target === signed('old') ? new Response(null, { status: 403 })
+        : new Response(Uint8Array.from([137, 80, 78, 71]), { headers: { 'Content-Type': 'image/png' } });
+    };
+    await handleTrips({ method: 'GET', url, headers: { cookie } }, output, env, fetcher);
+    assert.equal(output.statusCode, 200);
+    assert.equal(output.headers['Content-Type'], 'image/png');
+    assert.equal(output.headers['Cache-Control'], 'private, no-store');
+    assert.equal(output.headers['Cross-Origin-Resource-Policy'], 'same-origin');
+    assert.deepEqual(Buffer.concat(chunks), Buffer.from([137, 80, 78, 71]));
+    assert.equal(pageReads, 2);
+    assert.deepEqual(downloads, expired ? [signed('new')] : [signed('old'), signed('new')]);
+  }
+});
+
+test('receipt proxy rejects non-images, untrusted hosts and missing attachments', async () => {
+  const itemId = randomUUID();
+  const url = `${path}?section=receipts&itemId=${itemId}&file=0`;
+  for (const mode of ['html', 'svg', 'external', 'missing']) {
+    const target = mode === 'external' ? 'https://example.org/image.png' : 'https://s3.us-west-2.amazonaws.com/prod-files-secure/image.png';
+    let downloads = 0;
+    const result = await read(url, async address => {
+      if (address.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+      if (address.endsWith(`/pages/${itemId}`)) return Response.json(row('receipts', { 여행: relation(tripId),
+        '증빙 이미지': { type: 'files', files: mode === 'missing' ? [] : [{ type: 'file', file: { url: target,
+          expiry_time: new Date(Date.now() + 60000).toISOString() } }] } }, itemId));
+      downloads++;
+      return new Response('unsafe', { headers: { 'Content-Type': mode === 'svg' ? 'image/svg+xml' : 'text/html' } });
+    });
+    assert.equal(result.statusCode, 404);
+    if (['external', 'missing'].includes(mode)) assert.equal(downloads, 0);
+  }
+});

@@ -3,7 +3,7 @@ import { Icon } from '../icons.jsx';
 import { recordPresentation } from '../recordPresentation.js';
 import StatusChips from './StatusChips.jsx';
 
-export default function RecordCard({ row, tab, icon, statusFields = [], open, onToggle, fieldsComponent: Fields, renderDetails, summaryContent, tripZone }) {
+export default function RecordCard({ row, tab, icon, statusFields = [], open, onToggle, fieldsComponent: Fields, renderDetails, summaryContent, tripZone, children }) {
   const bodyId = useId();
   const { expandable, summary, details } = recordPresentation(tab, row.fields, statusFields);
   const statuses = Object.fromEntries(statusFields.map(field => [field, typeof row.fields[field] === 'boolean'
@@ -19,6 +19,7 @@ export default function RecordCard({ row, tab, icon, statusFields = [], open, on
       <StatusChips statuses={statuses} />
     </div>
     {summaryContent ?? (Object.keys(summary).length > 0 && <Fields fields={summary} row={row} tripZone={tripZone} />)}
+    {children}
     {expandable && <div id={bodyId} className="travel-item-body" hidden={!open}>
       {open && <>
         {Object.keys(details).length > 0 && <Fields fields={details} row={row} tripZone={tripZone} />}

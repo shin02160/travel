@@ -1,0 +1,7 @@
+.receipt-images { margin-top: 16px; }
+.receipt-image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+.receipt-image-grid > li { min-width: 0; }
+.receipt-image-preview { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 10px; border: 1px solid var(--card-border, #dce2dc); border-radius: 10px; background: var(--bg-app, #f7f5f1); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.receipt-image-preview img { width: 100%; height: 220px; object-fit: contain; background: white; }
+.receipt-image-preview span, .receipt-image-unavailable { font-size: 12px; overflow-wrap: anywhere; }
+.receipt-image-preview:focus-visible { outline: 2px solid var(--primary, #2e6754); outline-offset: 3px; }

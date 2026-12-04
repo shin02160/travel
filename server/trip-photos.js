@@ -23,9 +23,18 @@ function hostedPhoto(file) {
     S3.test(url.hostname.slice(name.length + 1))) ? file.file : null;
 }
 
-function filesFor(page) {
-  const property = page.properties.사진;
+function filesFor(page, propertyName = '사진') {
+  const property = page.properties[propertyName];
   return property?.type === 'files' && Array.isArray(property.files) ? property.files : [];
+}
+
+// Return authenticated app routes, never Notion's expiring signed file URLs.
+export function receiptImages(page, tripId) {
+  return filesFor(page, '증빙 이미지').map((file, index) => {
+    const params = new URLSearchParams({ section: 'receipts', itemId: page.id, file: String(index) });
+    return { id: `${page.id}:${index}`, title: file?.name || `영수증 이미지 ${index + 1}`,
+      src: hostedPhoto(file) ? `/api/trips/${tripId}?${params}` : null };
+  });
 }
 
 function sortedPhotos(pages, tripId, value) {
@@ -75,10 +84,10 @@ export function selectCover(pages, tripId, value) {
   return coverRow(sortedPhotos(pages, tripId, value));
 }
 
-export async function fetchPhoto(loadPage, index, fetcher, signal, { publicCover = false, initialPage } = {}) {
+export async function fetchPhoto(loadPage, index, fetcher, signal, { publicCover = false, initialPage, propertyName = '사진' } = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const page = attempt === 0 && initialPage ? initialPage : await loadPage();
-    const attachment = page && filesFor(page)[index];
+    const attachment = page && filesFor(page, propertyName)[index];
     const file = hostedPhoto(attachment);
     if (!file) return null;
     if (!(Date.parse(file.expiry_time) > Date.now())) continue;
