@@ -6,21 +6,33 @@ const prop = (type, value, id = type) => ({ type, id, [type]: value });
 const makeItem = () => ({ id, last_edited_time: '2026-12-04T01:00:00.000Z', properties: {
   상태: prop('status', { name: '진행중' }), 우선순위: prop('select', { name: '보통' }, 'priority'),
   분류: prop('select', { name: '서류' }), '준비 완료': prop('checkbox', false),
+  완료일: prop('date', null, 'completedOn'),
 } });
 async function change(body = {}, options = {}) {
   const item = options.item ?? makeItem(); const calls = [];
   const req = { headers: { host: 'travel.example', origin: 'https://travel.example', 'content-type': 'application/json', ...options.headers },
     body: { field: 'status', value: '완료', version: item.last_edited_time, ...body } };
   const result = await updateChecklist(req, item, { reader: { query: async () => options.rows ?? [] }, source: 'source', tripId: 'trip', token: 'test-only',
-    behindVercel: true, fetcher: async (url, init) => { calls.push({ url, init }); return new Response('', { status: options.upstream ?? 200 }); } });
+    behindVercel: true, zone: options.zone === undefined ? 'Asia/Seoul' : options.zone, now: Date.parse('2026-12-03T16:00:00Z'),
+    fetcher: async (url, init) => { calls.push({ url, init }); return new Response('', { status: options.upstream ?? 200 }); } });
   return { result, calls };
 }
 test('writes only the existing property ID and never retries upstream mutations', async () => {
   const { result, calls } = await change();
   assert.equal(result[0], 200); assert.equal(calls.length, 1);
-  assert.deepEqual(JSON.parse(calls[0].init.body), { properties: { status: { status: { name: '완료' } } } });
+  assert.deepEqual(JSON.parse(calls[0].init.body), { properties: { completedOn: { date: { start: '2026-12-04' } }, status: { status: { name: '완료' } } } });
   assert.equal(calls[0].init.method, 'PATCH');
   const failed = await change({}, { upstream: 503 }); assert.equal(failed.result[0], 502); assert.equal(failed.calls.length, 1);
+});
+
+test('completion date uses destination calendar date; undo clears it; priority never backfills', async () => {
+  const undo = await change({ value: '진행중' });
+  assert.deepEqual(JSON.parse(undo.calls[0].init.body).properties.completedOn, { date: null });
+  const priority = await change({ field: 'priority', value: '높음' });
+  assert.deepEqual(Object.keys(JSON.parse(priority.calls[0].init.body).properties), ['priority']);
+  const unknown = await change({}, { zone: null }); assert.equal(unknown.result[1].error, 'checklist_timezone_required'); assert.equal(unknown.calls.length, 0);
+  const item = makeItem(); delete item.properties.완료일;
+  assert.equal((await change({}, { item })).result[1].error, 'checklist_completion_date_unavailable');
 });
 test('priority mapping allows clearing; completion source cannot be crossed', async () => {
   assert.equal((await change({ field: 'priority', value: null })).result[0], 200);

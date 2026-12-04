@@ -46,7 +46,8 @@ export function checklistRows(rows, supplied = {}) {
       : priorityRank(a) - priorityRank(b) || deadline(a).localeCompare(deadline(b))) || a.id.localeCompare(b.id));
 }
 export function checklistSummary(rows) {
-  const execution = checklistHierarchy(rows).roots.filter(row => ['실행 항목', '택배·수령'].includes(management(row)));
+  const hierarchy = checklistHierarchy(rows);
+  const execution = hierarchy.roots.filter(row => !hierarchy.warnings.has(row.id) && ['실행 항목', '택배·수령'].includes(management(row)));
   const done = execution.filter(checklistDone).length;
   return { total: execution.length, done, percent: execution.length ? Math.round(done / execution.length * 100) : null,
     required: execution.filter(row => !checklistDone(row) && row.fields.우선순위 === '높음').length };

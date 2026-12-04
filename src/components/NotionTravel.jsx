@@ -38,6 +38,7 @@ import { lockTripEntry } from '../tripEntry.js';
 import TripBudgetSummary from './TripBudgetSummary.jsx';
 import CollapsibleFilters from './CollapsibleFilters.jsx';
 import SmartChecklist, { PreparationProgress } from './SmartChecklist.jsx';
+import { checklistProcedureProgress } from '../checklistTiming.js';
 import './NotionTravel.css';
 import './JourneyEditorial.css';
 import './JourneyManagement.css';
@@ -280,6 +281,7 @@ function RecordDetails({ tripId, itemId, section }) {
   );
 
   const { fields = {}, blocks, partial, sourceId = itemId } = result.data;
+  const procedure = section === 'checklist' ? checklistProcedureProgress(blocks) : null;
   if (section === 'bookings') {
     return (
       <>
@@ -289,6 +291,7 @@ function RecordDetails({ tripId, itemId, section }) {
   }
   return (
     <>
+      {procedure?.total > 0 && <p className="smart-checklist-procedure">절차 진행률 {procedure.done}/{procedure.total} · 원본 읽기 전용{partial ? ' · 일부 내용 미조회' : ''}</p>}
       {blocks.length > 0 && <ItemBlocks blocks={blocks} />}
       {blocks.length === 0 && !partial && <p>등록된 세부 내용이 없습니다.</p>}
       {partial && <p>일부 내용은 <a href={`https://www.notion.so/${sourceId.replaceAll('-', '')}`}
@@ -441,6 +444,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
         {tab === 'info' && <DestinationInfoTab key={`${data.trip.id}:${lastRead}`} trip={data.trip} now={now} />}
         {tab === 'photos' && (journeyStage(data.trip) === 'completed' ? <JourneyMemories trip={data.trip} rows={data.sections.schedule} now={now} gallery={gallery} onPinRequired={onPinRequired} /> : <TravelGallery {...gallery} onPinRequired={onPinRequired} />)}
         {tab === 'checklist' && <SmartChecklist tripId={data.trip.id} rows={items} filter={view.checklistFilter}
+          now={now} zone={tripCalendar(data.trip, now).zone}
           onFilter={change => setView(previous => ({ ...previous, checklistFilter: { ...previous.checklistFilter, ...change } }))}
           selectedId={view.checklistSelected} onSelect={id => setView(previous => ({ ...previous, checklistSelected: id }))}
           onSavingChange={onSavingChange} onDataRefresh={onDataRefresh} renderBody={row => <RecordDetails key={`${row.id}:${row.version}`} tripId={data.trip.id} itemId={row.id} section="checklist" />} />}

@@ -30,12 +30,14 @@ async page => {
       const payload = req.postDataJSON(); const item = rows.find(row => row.id === address.match(/[?&]itemId=([^&]+)/)?.[1]);
       if (item.hasChildren && payload.value === '완료') return route.fulfill({ status: 409, json: { error: 'checklist_parent_confirmation_required' } });
       item.fields[payload.field === 'priority' ? '우선순위' : payload.field === 'packed' ? '준비 완료' : '상태'] = payload.value;
+      if (payload.field !== 'priority') item.fields.완료일 = payload.value === '완료' || payload.value === true ? '2026-12-04' : null;
       for (const row of rows) row.version = String(++version);
       return route.fulfill({ json: { saved: true } });
     }
     if (section === 'photos') return route.fulfill({ json: { photos: [], configured: true, expiresAt } });
     if (section === 'cover') return route.fulfill({ status: 404, body: '' });
-    if (section) return route.fulfill({ json: { blocks: [{ id: 'qa', type: 'paragraph', text: '원본 세부 내용 보존', children: [] }], partial: false } });
+    if (section) return route.fulfill({ json: { blocks: [{ id: 'qa', type: 'paragraph', text: '원본 세부 내용 보존 · 상품 표시 금액 ¥288.19 · 실제 결제 금액 미확인', children: [] },
+      ...Array.from({ length: 5 }, (_, i) => ({ id: `todo-${i}`, type: 'to_do', text: `실제 원본 절차 ${i + 1}`, checked: i < 2, children: [] }))], partial: false } });
     return route.fulfill({ json: { trip, sections, expiresAt } });
   });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -44,6 +46,7 @@ async page => {
   await workspace.getByRole('heading', { name: '체크리스트', exact: true }).waitFor();
   check(await workspace.locator('.smart-preparation').innerText().then(text => text.includes('50%') && text.includes('필수 미완료 2건')), 'Preparation uses top-level execution denominator 5/10');
   check(await workspace.locator('.smart-checklist-list:visible > li').count() === 6, 'Default roots include five unfinished and one unclassified');
+  check(await workspace.getByText('D-1', { exact: true }).count() === 3, 'Local date deadline labels are D-1');
   check(await workspace.getByText('미분류', { exact: true }).count() >= 1, 'Legacy records remain visible');
   const flight = workspace.getByRole('button', { name: /항공편 예약 최종 확인/ });
   const before = writes;
@@ -58,10 +61,12 @@ async page => {
   await packing.focus(); await page.keyboard.press('Space');
   await page.waitForFunction(() => document.querySelector('.smart-preparation')?.textContent.includes('60%'));
   check(rows[8].fields['준비 완료'] === true && rows[8].fields.상태 === '완료', 'Space changes only packing checkbox');
+  check(rows[8].fields.완료일 === '2026-12-04', 'Completion date returned from mock server');
   await workspace.locator('.smart-checklist-completed summary').click();
   await workspace.getByRole('checkbox', { name: '준비물 전용 완료 체크 완료', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.smart-preparation')?.textContent.includes('50%'));
   check(rows[8].fields['준비 완료'] === false, 'Packing undo refetches state');
+  check(rows[8].fields.완료일 === null, 'Undo removes completion date');
   await workspace.getByRole('checkbox', { name: '호텔 택배 도착 확인 및 셀프선반 수령 완료', exact: true }).click();
   await workspace.getByRole('status').filter({ hasText: '상위 항목' }).waitFor();
   check(rows[6].fields.상태 === '진행중', 'Parent cannot complete before final receipt confirmation');
@@ -102,6 +107,16 @@ async page => {
   await page.reload();
   await workspace.locator('aside .smart-checklist-detail').waitFor();
   check(await workspace.locator('aside h3').innerText() === '호텔 택배 도착 확인 및 셀프선반 수령', 'Selected detail persists after reload');
+  check(await workspace.locator('aside').getByText('절차 진행률 2/5 · 원본 읽기 전용', { exact: true }).count() === 1, 'Procedure progress remains independent and read only');
+  for (let i = 1; i <= 4; i++) {
+    await workspace.getByRole('checkbox', { name: `수령 상품 ${i} 완료`, exact: true }).click();
+    await workspace.getByRole('heading', { name: `상품 수령 ${i}/4`, exact: true }).waitFor();
+  }
+  check(await workspace.locator('.smart-preparation').innerText().then(text => text.includes('60%')), 'Child receipt does not inflate preparation denominator');
+  await workspace.getByRole('checkbox', { name: '호텔 택배 도착 확인 및 셀프선반 수령 완료', exact: true }).click();
+  await workspace.getByRole('status').filter({ hasText: '상위 항목' }).waitFor();
+  check(rows[6].fields.상태 === '진행중', 'All children complete never auto completes parent');
+  check(await workspace.locator('aside').getByText(/실제 결제 금액 미확인/).count() === 1, 'Unverified payment and original memo retained');
   pinExpired = true;
   await workspace.getByRole('checkbox', { name: '입국 서류와 체류허가증 보관 완료', exact: true }).click();
   await workspace.getByRole('status').filter({ hasText: '인증이 만료' }).waitFor();

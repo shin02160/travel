@@ -1,11 +1,12 @@
 import { readBody } from './auth-core.js';
 import { propertyValue, belongsToTrip } from './notion-reader.js';
+import { localChecklistDate } from '../src/checklistTiming.js';
 
 const fields = { priority: ['우선순위', 'select'], status: ['상태', 'status'], packed: ['준비 완료', 'checkbox'] };
 
 // Only existing, explicitly allowed properties may be written. No page creation,
 // schema edits, arbitrary property names or client-supplied relation targets.
-export async function updateChecklist(req, item, { reader, source, tripId, token, fetcher, signal, behindVercel }) {
+export async function updateChecklist(req, item, { reader, source, tripId, token, fetcher, signal, behindVercel, zone, now = Date.now() }) {
   const secure = behindVercel || Boolean(req.socket?.encrypted);
   if (!req.headers.host || req.headers.origin !== `${secure ? 'https' : 'http'}://${req.headers.host}`) {
     return [403, { error: 'origin_mismatch' }];
@@ -26,6 +27,7 @@ export async function updateChecklist(req, item, { reader, source, tripId, token
   if ((body.field === 'packed' && !packing) || (body.field === 'status' && packing) || propertyValue(item.properties.분류) === '쇼핑') {
     return [400, { error: 'checklist_completion_source_mismatch' }];
   }
+  const properties = {};
   if (body.field !== 'priority') {
     // Until the final receipt procedure is writable, prevent premature parent
     // completion and reopening children underneath an already completed parent.
@@ -42,11 +44,17 @@ export async function updateChecklist(req, item, { reader, source, tripId, token
     if (!completing && parents.some(page => belongsToTrip(page, tripId) && propertyValue(page.properties.상태) === '완료')) {
       return [409, { error: 'checklist_parent_review_required' }];
     }
+    const completedOn = item.properties.완료일;
+    if (completedOn?.type !== 'date' || typeof completedOn.id !== 'string') return [409, { error: 'checklist_completion_date_unavailable' }];
+    const localDate = completing ? localChecklistDate(now, zone) : null;
+    if (completing && !localDate) return [409, { error: 'checklist_timezone_required' }];
+    properties[completedOn.id] = { date: localDate ? { start: localDate } : null };
   }
   const value = type === 'checkbox' ? body.value : body.value === null ? null : { name: body.value };
+  properties[prop.id] = { [type]: value };
   const result = await fetcher(`https://api.notion.com/v1/pages/${item.id}`, {
     method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Notion-Version': '2026-03-11', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ properties: { [prop.id]: { [type]: value } } }), redirect: 'error', signal,
+    body: JSON.stringify({ properties }), redirect: 'error', signal,
   });
   // Never retry a write: the client must re-read after an ambiguous failure.
   if (!result.ok) return [result.status === 403 ? 503 : 502, { error: 'checklist_save_failed' }];

@@ -17,7 +17,7 @@ const SECTIONS = {
   budgets: ['예산항목', '분류', '예산 KRW', '사용금액', '잔액'],
   expenses: ['지출명', '분류', '비용구분', '결제일', '결제자', '결제수단', '정산여부', '통화', '현지 금액', '원화 확정액', '집계 금액'],
   receipts: ['영수증명', '처리상태'],
-  checklist: ['할 일', '분류', '상태', '단계', '기한', '우선순위', '관리 구분', '준비 완료', '메모', '매장', '위치', '유형'],
+  checklist: ['할 일', '분류', '상태', '단계', '기한', '우선순위', '관리 구분', '준비 완료', '완료일', '메모', '매장', '위치', '유형', '구매방법', '구매예정일', '추천품목'],
   shopping: ['품목', '분류', '유형', '상태', '우선순위', '구매방법', '매장', '위치', '추천품목', '구매예정일', '단계', '기한', '메모'],
 };
 const TRIP_FIELDS = ['여행명', '여행지', '여행기간', '상태', '메모', '총예산', '총지출', '잔여예산'];
@@ -286,7 +286,13 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
         return respond(res, 404, { error: 'item_not_found' });
       }
       if (req.method === 'PATCH') {
-        const [status, body] = await updateChecklist(req, item, { reader, source, tripId, token, fetcher, signal, behindVercel });
+        let zone = null;
+        try {
+          const cities = citiesForPage(trip, await loadCities(env, fetcher, signal));
+          const [start, end = start] = propertyValue(trip.properties.여행기간)?.split(' ~ ') ?? [];
+          zone = tripCityCalendar(trip, cities, start, end).calendarZone;
+        } catch (error) { if (!(error instanceof CityError)) throw error; }
+        const [status, body] = await updateChecklist(req, item, { reader, source, tripId, token, fetcher, signal, behindVercel, zone });
         return respond(res, status, body);
       }
       if (itemSection === 'bookings') return sendData({ fields: bookingDetails(item), sourceId: itemId });

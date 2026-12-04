@@ -67,10 +67,11 @@ const read = (url, fetcher) => request(url, fetcher, { headers: { cookie } });
 
 test('checklist PATCH requires verified trip PIN and exact source/trip ownership', async () => {
   const item = row('checklist', { '할 일': title('QA 준비'), 여행: relation(tripId),
-    상태: { id: 'status', type: 'status', status: { name: '예정' } }, 분류: { type: 'select', select: { name: '서류' } } });
+    상태: { id: 'status', type: 'status', status: { name: '예정' } }, 분류: { type: 'select', select: { name: '서류' } },
+    완료일: { id: 'completedOn', type: 'date', date: null }, 우선순위: { id: 'priority', type: 'select', select: { name: '보통' } } });
   item.last_edited_time = '2026-12-04T00:00:00.000Z';
   const target = `${path}?section=checklist&itemId=${item.id}`;
-  const body = { field: 'status', value: '완료', version: item.last_edited_time };
+  const body = { field: 'priority', value: '높음', version: item.last_edited_time };
   const writes = [];
   const fetcher = async (url, init) => {
     if (init.method === 'PATCH') { writes.push(init); return Response.json(item); }
@@ -82,13 +83,20 @@ test('checklist PATCH requires verified trip PIN and exact source/trip ownership
   assert.equal(writes.length, 0);
   assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 200);
   assert.equal(writes.length, 1);
+  const fixtureTrip = { ...trip, properties: { ...trip.properties, 도시: relation(cityFixtures[0].id), '기본 도시': relation(cityFixtures[0].id) } };
+  const withCities = (url, init) => url.endsWith(`/pages/${tripId}`) ? Response.json(fixtureTrip)
+    : url.endsWith(`/data_sources/${citySource}/query`) ? cityList(cityFixtures) : fetcher(url, init);
+  const completion = await request(target, withCities, { method: 'PATCH', body: { ...body, field: 'status', value: '완료' },
+    headers: { ...pinHeaders, cookie }, config: { ...env, NOTION_TRAVEL_CITIES_SOURCE_ID: citySource } });
+  assert.equal(completion.statusCode, 200);
+  assert.match(JSON.parse(writes[1].body).properties.completedOn.date.start, /^\d{4}-\d{2}-\d{2}$/);
   item.properties.여행 = relation(otherTripId);
   assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
   item.properties.여행 = relation(tripId, otherTripId);
   assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
   item.properties.여행 = relation(tripId); item.parent.data_source_id = sources.shopping;
   assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
-  assert.equal(writes.length, 1);
+  assert.equal(writes.length, 2);
   assert.equal((await request(`${path}?section=shopping&itemId=${item.id}`, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 405);
 });
 
