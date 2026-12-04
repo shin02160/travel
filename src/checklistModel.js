@@ -1,10 +1,14 @@
+import { datePart, scheduleTiming } from './todaySchedule.js';
+import { validZone } from './destinationCities.js';
+
 export const PRIORITIES = { 높음: '필수', 보통: '중요', 낮음: '선택' };
 export const MANAGEMENT = ['실행 항목', '택배·수령', '맛집·카페 후보', '쇼핑 후보', '관광 후보'];
 export const DEFAULT_CHECKLIST_FILTERS = { query: '', group: '기본', state: '미완료', priority: '', phase: '', category: '', sort: 'priority' };
 export const completionField = row => row.fields.분류 === '준비물' ? 'packed' : 'status';
 export const checklistDone = row => completionField(row) === 'packed' ? row.fields['준비 완료'] === true : row.fields.상태 === '완료';
-export const checklistState = row => checklistDone(row) ? '완료' : row.fields.상태 === '진행중' ? '진행중' : '예정';
-export const priorityLabel = row => PRIORITIES[row.fields.우선순위] ?? '미지정';
+export const checklistState = row => checklistDone(row) ? '완료' : completionField(row) === 'packed'
+  ? row.fields.상태 === '진행중' ? '진행중' : '예정' : row.fields.상태 || '미지정';
+export const priorityLabel = row => Object.hasOwn(PRIORITIES, row.fields.우선순위) ? PRIORITIES[row.fields.우선순위] : '미지정';
 export const management = row => MANAGEMENT.includes(row.fields['관리 구분']) ? row.fields['관리 구분'] : '미분류';
 
 // Only trustworthy, single-parent, acyclic links hide a child from the root list.
@@ -29,9 +33,19 @@ export function checklistHierarchy(rows) {
   return { roots: rows.filter(row => !parent.has(row.id)), children: id => rows.filter(row => parent.get(row.id) === id), warnings };
 }
 
-const deadline = row => row.deadline?.end || row.deadline?.start || row.fields.기한?.split(' ~ ').at(-1) || '\uffff';
+function deadline(row, zone) {
+  const raw = row.deadline?.end || row.deadline?.start || row.fields.기한?.split(' ~ ').at(-1);
+  if (!datePart(raw)) return Infinity;
+  if (!raw.includes('T') && !validZone(zone)) return Date.parse(`${raw}T23:59:59Z`);
+  const timing = scheduleTiming({ fields: {}, date: { start: raw.includes('T') ? raw : `${raw}T23:59:59`, timeZone: row.deadline?.timeZone } }, zone);
+  return timing.stamp ?? Infinity;
+}
+const compareDeadlines = (a, b, zone) => {
+  const from = deadline(a, zone), to = deadline(b, zone);
+  return from === to ? 0 : from < to ? -1 : 1;
+};
 const priorityRank = row => ['높음', '보통', '낮음'].indexOf(row.fields.우선순위) < 0 ? 3 : ['높음', '보통', '낮음'].indexOf(row.fields.우선순위);
-export function checklistRows(rows, supplied = {}) {
+export function checklistRows(rows, supplied = {}, { zone } = {}) {
   const filter = { ...DEFAULT_CHECKLIST_FILTERS, ...supplied };
   return rows.filter(row => {
     const group = management(row);
@@ -42,8 +56,8 @@ export function checklistRows(rows, supplied = {}) {
       (!filter.category || row.fields.분류 === filter.category) &&
       (!filter.query || `${row.title} ${Object.values(row.fields).join(' ')}`.toLowerCase().includes(filter.query.trim().toLowerCase()));
   }).sort((a, b) => Number(checklistDone(a)) - Number(checklistDone(b)) ||
-    (filter.sort === 'deadline' ? deadline(a).localeCompare(deadline(b)) || priorityRank(a) - priorityRank(b)
-      : priorityRank(a) - priorityRank(b) || deadline(a).localeCompare(deadline(b))) || a.id.localeCompare(b.id));
+    (filter.sort === 'deadline' ? compareDeadlines(a, b, zone) || priorityRank(a) - priorityRank(b)
+      : priorityRank(a) - priorityRank(b) || compareDeadlines(a, b, zone)) || a.id.localeCompare(b.id));
 }
 export function checklistSummary(rows) {
   const hierarchy = checklistHierarchy(rows);

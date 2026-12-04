@@ -340,7 +340,7 @@ function ExpenseTabs({ view, onChange }) {
   );
 }
 
-function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinRequired, now, lastRead, onSavingChange, onDataRefresh }) {
+function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinRequired, now, lastRead, onSavingChange, onDataRefresh, savingChecklist }) {
   const focusRecord = useRef(null);
   const gallery = useTripPhotos(data.trip.id);
   const coverPhoto = gallery.result?.data?.photos.find(photo => photo.id === gallery.result.data.coverId);
@@ -443,7 +443,9 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
         )}
         {tab === 'info' && <DestinationInfoTab key={`${data.trip.id}:${lastRead}`} trip={data.trip} now={now} />}
         {tab === 'photos' && (journeyStage(data.trip) === 'completed' ? <JourneyMemories trip={data.trip} rows={data.sections.schedule} now={now} gallery={gallery} onPinRequired={onPinRequired} /> : <TravelGallery {...gallery} onPinRequired={onPinRequired} />)}
-        {tab === 'checklist' && <SmartChecklist tripId={data.trip.id} rows={items} filter={view.checklistFilter}
+        {tab === 'checklist' && <SmartChecklist tripId={data.trip.id} trip={data.trip} rows={items} filter={view.checklistFilter}
+          bookings={data.sections.bookings} onOpenBooking={row => openRecord('bookings', row)}
+          pending={savingChecklist} onPinRequired={onPinRequired}
           now={now} zone={tripCalendar(data.trip, now).zone}
           onFilter={change => setView(previous => ({ ...previous, checklistFilter: { ...previous.checklistFilter, ...change } }))}
           selectedId={view.checklistSelected} onSelect={id => setView(previous => ({ ...previous, checklistSelected: id }))}
@@ -706,6 +708,7 @@ export default function NotionTravel() {
         {current?.data?.trip && (
           <TripDetail key={tripId} data={current.data} tab={tab} selectedDate={selectedDate} now={now} lastRead={lastRead?.time}
             onSavingChange={setSavingChecklist}
+            savingChecklist={savingChecklist}
             onDataRefresh={data => {
               setResult(previous => previous?.data?.trip?.id === data.trip?.id ? { ...previous, data } : previous);
               setLastRead({ tripId: data.trip.id, time: Date.now() });

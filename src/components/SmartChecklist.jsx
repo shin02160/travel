@@ -3,6 +3,8 @@ import { DEFAULT_CHECKLIST_FILTERS, MANAGEMENT, PRIORITIES, checklistDone, check
   priorityLabel, management, checklistHierarchy, checklistRows, checklistSummary } from '../checklistModel.js';
 import './SmartChecklist.css';
 import { checklistDue } from '../checklistTiming.js';
+import { smartChecklistGroups } from '../checklistSmart.js';
+import { formatDateTime } from '../dateDisplay.js';
 
 const errors = {
   checklist_conflict: '다른 곳에서 변경된 항목입니다. 최신 내용을 확인하고 다시 시도해 주세요.',
@@ -16,7 +18,11 @@ const errors = {
 const path = id => `/api/trips/${encodeURIComponent(id)}`;
 async function readResponse(response) {
   const body = await response.json();
-  if (!response.ok) throw new Error(errors[body.error] ?? '저장하지 못했습니다. 최신 상태를 확인한 후 다시 시도해 주세요.');
+  if (!response.ok) {
+    const error = new Error(errors[body.error] ?? '저장하지 못했습니다. 최신 상태를 확인한 후 다시 시도해 주세요.');
+    error.status = response.status;
+    throw error;
+  }
   return body;
 }
 
@@ -36,7 +42,7 @@ function PriorityEditor({ row, busy, onSave }) {
   </select></label>;
 }
 
-export default function SmartChecklist({ tripId, rows: sourceRows, filter: saved, onFilter, selectedId, onSelect, renderBody, onSavingChange, onDataRefresh, now, zone }) {
+export default function SmartChecklist({ tripId, trip, rows: sourceRows, filter: saved, onFilter, selectedId, onSelect, renderBody, onSavingChange, onDataRefresh, now, zone, pending, onPinRequired, bookings, onOpenBooking }) {
   const rows = sourceRows;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -52,13 +58,14 @@ export default function SmartChecklist({ tripId, rows: sourceRows, filter: saved
     return () => media.removeEventListener('change', change);
   }, []);
   const hierarchy = checklistHierarchy(rows);
-  const visible = checklistRows(hierarchy.roots, filter);
+  const visible = checklistRows(hierarchy.roots, filter, { zone });
   const selected = rows.find(row => row.id === selectedId);
-  const completed = filter.state === '미완료' ? checklistRows(hierarchy.roots, { ...filter, state: '완료' }) : [];
+  const completed = filter.state === '미완료' ? checklistRows(hierarchy.roots, { ...filter, state: '완료' }, { zone }) : [];
+  const groups = smartChecklistGroups(visible.filter(row => management(row) !== '미분류'), trip, now, zone);
   const activeCount = ['priority', 'phase', 'category'].filter(key => filter[key]).length + Number(filter.group !== '기본') + Number(filter.state !== '미완료') + Number(filter.sort !== 'priority');
 
   const save = useCallback(async (row, field, value) => {
-    if (saving.current) return;
+    if (saving.current || pending) return;
     saving.current = true; setBusy(true); onSavingChange(true); setMessage('');
     let failure;
     try {
@@ -66,7 +73,12 @@ export default function SmartChecklist({ tripId, rows: sourceRows, filter: saved
         method: 'PATCH', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ field, value, version: row.version }),
       }).then(readResponse);
-    } catch (error) { failure = error.message; }
+    } catch (error) {
+      failure = error.message;
+      if (error.status === 401) {
+        saving.current = false; setBusy(false); onSavingChange(false); onPinRequired(); return;
+      }
+    }
     // A timed out write may have reached Notion. Always re-read rather than
     // pretending the old value is still authoritative or retrying the write.
     try {
@@ -76,7 +88,7 @@ export default function SmartChecklist({ tripId, rows: sourceRows, filter: saved
     } catch {
       setMessage(`${failure ?? '저장 요청을 전송했습니다.'} 최신 상태를 불러오지 못했습니다. 새로고침 후 확인해 주세요.`);
     } finally { saving.current = false; setBusy(false); onSavingChange(false); }
-  }, [tripId, onSavingChange, onDataRefresh]);
+  }, [tripId, onSavingChange, onDataRefresh, pending, onPinRequired]);
   function complete(row) {
     const field = completionField(row);
     const done = checklistDone(row);
@@ -86,18 +98,20 @@ export default function SmartChecklist({ tripId, rows: sourceRows, filter: saved
   function checkbox(row) {
     const done = checklistDone(row);
     return <input type="checkbox" checked={done} ref={element => { if (element) element.indeterminate = !done && checklistState(row) === '진행중'; }}
-      aria-label={`${row.title} 완료`} disabled={busy || !row.version || !row.editable?.[completionField(row)]}
+      aria-label={`${row.title} 완료`} disabled={busy || pending || !row.version || !row.editable?.[completionField(row)]}
       onChange={() => complete(row)} />;
   }
   function detail(row) {
     const children = hierarchy.children(row.id);
     return <div className="smart-checklist-detail" aria-label={`${row.title} 상세`}>
       <h3>{row.title}</h3>
-      <PriorityEditor row={row} busy={busy} onSave={save} />
+      {row.parentIds?.length === 1 && <button type="button" onClick={() => onSelect(row.parentIds[0])}>상위 항목으로 돌아가기</button>}
+      <PriorityEditor row={row} busy={busy || pending} onSave={save} />
       {checklistDone(row) && <p>완료일 {row.fields.완료일 || '미확인'}</p>}
       {(!row.version || !row.editable?.[completionField(row)]) && <p>원본 속성을 확인해 주세요. 현재 이 항목의 완료 변경은 사용할 수 없습니다.</p>}
-      <dl>{['기한', '단계', '분류', '관리 구분', '매장', '위치', '구매방법', '구매예정일', '추천품목'].filter(name => row.fields[name]).map(name => <div key={name}><dt>{name}</dt><dd>{row.fields[name]}</dd></div>)}</dl>
+      <dl>{['기한', '단계', '분류', '관리 구분', '매장', '위치', '구매방법', '구매예정일', '추천품목'].filter(name => row.fields[name]).map(name => <div key={name}><dt>{name}</dt><dd>{['기한', '구매예정일'].includes(name) ? formatDateTime(row.fields[name]) : row.fields[name]}</dd></div>)}</dl>
       {row.fields.메모 && <p className="smart-checklist-note">{row.fields.메모}</p>}
+      {row.bookingIds?.length > 0 && <section><h4>관련 예약</h4>{bookings.filter(booking => row.bookingIds.includes(booking.id)).map(booking => <button type="button" key={booking.id} onClick={() => onOpenBooking(booking)}>{booking.title}</button>)}</section>}
       {hierarchy.warnings.has(row.id) && <p role="status">상하위 관계를 확인해 주세요. 항목을 목록에 유지합니다.</p>}
       {children.length > 0 && <section><h4>{management(row) === '택배·수령' ? '상품 수령' : '하위 항목'} {children.filter(checklistDone).length}/{children.length}</h4>
         <ul className="smart-checklist-children">{children.map(child => <li key={child.id}><label>{checkbox(child)}</label><div><strong>{child.title}</strong>
@@ -114,12 +128,11 @@ export default function SmartChecklist({ tripId, rows: sourceRows, filter: saved
   function list(entries) {
     return <ul className="smart-checklist-list">{entries.map(row => <li key={row.id} data-done={checklistDone(row)}>
       <div className="smart-checklist-row"><label className="smart-checklist-check">{checkbox(row)}</label>
-        <button className="smart-checklist-title" type="button" aria-expanded={selectedId === row.id}
+        <button id={`record-${row.id}`} className="smart-checklist-title" type="button" aria-expanded={selectedId === row.id}
           onClick={() => onSelect(selectedId === row.id ? null : row.id)}>
           <span className="smart-checklist-row-top"><span className="smart-checklist-priority" data-priority={row.fields.우선순위 ?? ''}>{priorityLabel(row)}</span>
             <span>{checklistState(row)}</span></span>
-          <strong>{row.title}</strong><span className="smart-checklist-meta"><span>{[row.fields.기한, row.fields.분류, management(row) === '미분류' && '미분류'].filter(Boolean).join(' · ')}</span><span aria-hidden="true">{selectedId === row.id ? '⌃' : '⌄'}</span></span>
-          {dueBadge(row)}
+          <strong>{row.title}</strong><span className="smart-checklist-meta"><span>{formatDateTime(row.fields.기한).split(' ~ ').map((date, index) => <span className="smart-checklist-date" key={index}>{index > 0 && ' ~ '}{date}</span>)}{row.fields.기한 && row.fields.분류 && ' · '}{row.fields.분류}{management(row) === '미분류' && ' · 미분류'}</span><span>{dueBadge(row)}<span aria-hidden="true">{selectedId === row.id ? '⌃' : '⌄'}</span></span></span>
         </button></div>
       {!wide && selectedId === row.id && detail(row)}
     </li>)}</ul>;
@@ -136,7 +149,7 @@ export default function SmartChecklist({ tripId, rows: sourceRows, filter: saved
     {busy && <p role="status">저장 후 최신 내용을 확인하고 있습니다.</p>}
     <div className="smart-checklist-workspace"><div>
       {visible.length === 0 && <p className="travel-empty">조건에 맞는 항목이 없습니다.</p>}
-      {list(visible.filter(row => management(row) !== '미분류'))}
+      {groups.map(group => <section className="smart-checklist-group" key={group.id}><h3>{group.label}</h3>{list(group.rows)}</section>)}
       {visible.some(row => management(row) === '미분류') && <section><h3>미분류</h3><p>미분류 {hierarchy.roots.filter(row => management(row) === '미분류').length}건 · 준비율 집계 제외</p>{list(visible.filter(row => management(row) === '미분류'))}</section>}
       {completed.length > 0 && <details className="smart-checklist-completed"><summary>완료 {completed.length}건 펼치기</summary>{list(completed)}</details>}
       {!wide && selected && !hierarchy.roots.some(row => row.id === selected.id) && detail(selected)}

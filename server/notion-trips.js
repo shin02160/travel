@@ -331,6 +331,8 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           row.parentIds = page.properties['상위 항목']?.relation?.map(link => link.id) ?? [];
           row.hasChildren = Boolean(page.properties['하위 항목']?.relation?.length);
           row.relationIncomplete = ['상위 항목', '하위 항목'].some(name => page.properties[name]?.has_more === true);
+          row.bookingIds = page.properties['관련 예약']?.type === 'relation' && page.properties['관련 예약'].has_more === false
+            ? page.properties['관련 예약'].relation.map(link => link.id) : [];
         }
         if (key === 'bookings' || key === 'expenses') {
           const order = page.properties['표시 순서'];
@@ -370,6 +372,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     }
 
     const bookingIds = new Set(sections.bookings.map(row => row.id));
+    for (const row of sections.checklist) row.bookingIds = row.bookingIds.filter(id => bookingIds.has(id));
     const scheduleIds = new Set(sections.schedule.map(row => row.id));
     for (const event of sections.schedule) {
       event.bookingIds = [...new Set(event.bookingIds.filter(id => bookingIds.has(id)))];

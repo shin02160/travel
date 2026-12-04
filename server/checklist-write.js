@@ -27,6 +27,8 @@ export async function updateChecklist(req, item, { reader, source, tripId, token
   if ((body.field === 'packed' && !packing) || (body.field === 'status' && packing) || propertyValue(item.properties.분류) === '쇼핑') {
     return [400, { error: 'checklist_completion_source_mismatch' }];
   }
+  // Repeated requests for the current state must not backfill historical dates.
+  if (propertyValue(prop) === body.value) return [200, { saved: true, unchanged: true }];
   const properties = {};
   if (body.field !== 'priority') {
     // Until the final receipt procedure is writable, prevent premature parent
@@ -39,9 +41,23 @@ export async function updateChecklist(req, item, { reader, source, tripId, token
         links(item, '상위 항목').length > 1 || links(item, '상위 항목').some(link => link.id === item.id || !parents.some(page => page.id === link.id))) {
       return [409, { error: 'checklist_relation_review_required' }];
     }
+    const seen = new Set([item.id]);
+    let ancestors = parents;
+    while (ancestors.length) {
+      const parent = ancestors[0];
+      if (seen.has(parent.id) || parent.properties['상위 항목']?.has_more === true || links(parent, '상위 항목').length > 1) {
+        return [409, { error: 'checklist_relation_review_required' }];
+      }
+      seen.add(parent.id);
+      const next = links(parent, '상위 항목');
+      ancestors = rows.filter(page => next.some(link => link.id === page.id));
+      if (ancestors.length !== next.length) return [409, { error: 'checklist_relation_review_required' }];
+    }
     const completing = body.value === true || body.value === '완료';
     if (completing && (related.length || links(item, '하위 항목').length)) return [409, { error: 'checklist_parent_confirmation_required' }];
-    if (!completing && parents.some(page => belongsToTrip(page, tripId) && propertyValue(page.properties.상태) === '완료')) {
+    const parentDone = page => propertyValue(page.properties.분류) === '준비물'
+      ? propertyValue(page.properties['준비 완료']) === true : propertyValue(page.properties.상태) === '완료';
+    if (!completing && parents.some(page => belongsToTrip(page, tripId) && parentDone(page))) {
       return [409, { error: 'checklist_parent_review_required' }];
     }
     const completedOn = item.properties.완료일;

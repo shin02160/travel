@@ -26,13 +26,20 @@ test('writes only the existing property ID and never retries upstream mutations'
 });
 
 test('completion date uses destination calendar date; undo clears it; priority never backfills', async () => {
-  const undo = await change({ value: '진행중' });
+  const itemDone = makeItem(); itemDone.properties.상태.status.name = '완료';
+  const undo = await change({ value: '진행중' }, { item: itemDone });
   assert.deepEqual(JSON.parse(undo.calls[0].init.body).properties.completedOn, { date: null });
   const priority = await change({ field: 'priority', value: '높음' });
   assert.deepEqual(Object.keys(JSON.parse(priority.calls[0].init.body).properties), ['priority']);
   const unknown = await change({}, { zone: null }); assert.equal(unknown.result[1].error, 'checklist_timezone_required'); assert.equal(unknown.calls.length, 0);
   const item = makeItem(); delete item.properties.완료일;
   assert.equal((await change({}, { item })).result[1].error, 'checklist_completion_date_unavailable');
+});
+
+test('repeating the current completed state never invents a historical completion date', async () => {
+  const item = makeItem(); item.properties.상태.status.name = '완료';
+  const result = await change({}, { item });
+  assert.equal(result.result[0], 200); assert.equal(result.result[1].unchanged, true); assert.equal(result.calls.length, 0);
 });
 test('priority mapping allows clearing; completion source cannot be crossed', async () => {
   assert.equal((await change({ field: 'priority', value: null })).result[0], 200);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checklistDone, checklistRows, checklistHierarchy, checklistSummary, priorityLabel } from '../src/checklistModel.js';
+import { checklistDone, checklistState, checklistRows, checklistHierarchy, checklistSummary, priorityLabel } from '../src/checklistModel.js';
 import { readTripViewState, saveTripViewState } from '../src/tripViewState.js';
 const row = (id, fields = {}, extra = {}) => ({ id, title: `항목 ${id}`, fields: { 상태: '예정', '관리 구분': '실행 항목', ...fields }, ...extra });
 
@@ -25,9 +25,17 @@ test('sort priority then range-end deadline then stable ID, no deadline last; co
 test('priority is an independent combination filter and null is explicitly unassigned', () => {
   const rows = [row('a', { 우선순위: '높음', 단계: '여행중', 분류: '서류' }), row('b', { 우선순위: null }), row('c', { 우선순위: '높음', 상태: '완료' })];
   assert.equal(priorityLabel(rows[1]), '미지정');
+  assert.equal(priorityLabel(row('unknown', { 우선순위: '__proto__' })), '미지정');
+  assert.equal(checklistState(row('legacy', { 상태: '취소' })), '취소');
   assert.deepEqual(checklistRows(rows, { state: '완료', priority: '필수' }).map(row => row.id), ['c']);
   assert.equal(checklistRows(rows, { priority: '필수', phase: '여행중', category: '서류', query: '항목' }).length, 1);
   assert.equal(checklistRows(rows, { priority: '필수', phase: '귀국후' }).length, 0);
+});
+
+test('timed deadline sorting compares instants across offsets and puts unresolved times last', () => {
+  const rows = [row('a', { 기한: '2026-12-05T08:00:00Z' }), row('b', { 기한: '2026-12-05T09:00:00+09:00' }),
+    row('c', { 기한: '2026-12-05T01:00' })];
+  assert.deepEqual(checklistRows(rows, { sort: 'deadline' }).map(row => row.id), ['b', 'a', 'c']);
 });
 test('hierarchy rejects cycles, missing and multiple parents without losing legacy records', () => {
   const rows = [row('a', {}, { parentIds: ['b'] }), row('b', {}, { parentIds: ['a'] }), row('c', {}, { parentIds: ['missing'] }),

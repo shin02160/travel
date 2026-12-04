@@ -76,7 +76,8 @@ async page => {
   const expected=['진행중-임박','진행중-기한늦음','예정-기한지남','예정-임박','예정-기한없음','완료-첫번째','완료-두번째'];
   for (const width of [390,1440]) {
     await page.setViewportSize({width,height:844});
-    for (const tab of ['checklist','shopping']) {
+    // Smart checklist has its own priority/deadline and grouping QA.
+    for (const tab of ['shopping']) {
       await page.goto(`http://127.0.0.1:5186/#trip=${ids[0]}&tab=${tab}`);
       const list = page.locator(`.journey-records-${tab}`);
       await list.waitFor();
