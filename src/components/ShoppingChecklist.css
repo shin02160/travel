@@ -1,0 +1,25 @@
+.journey-shell .shopping-checklist { min-width: 0; }
+.journey-shell .shopping-type-counts, .journey-shell .shopping-readonly { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.journey-shell .shopping-toolbar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.journey-shell .shopping-view-switch { display: flex; gap: 6px; }
+.journey-shell .shopping-view-switch button { color: var(--primary); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 6px 10px; font-size: 13px; }
+.journey-shell .shopping-view-switch button[aria-pressed=true] { background: var(--primary-soft); border-color: var(--primary); }
+.journey-shell .shopping-category-group { margin-bottom: 18px; }
+.journey-shell .shopping-category-group > h3 { margin: 0; font-size: 15px; }
+.journey-shell .shopping-category-toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; background: transparent; border: 0; border-top: 1px solid var(--border); color: var(--text-primary); padding: 12px 0; text-align: left; }
+.journey-shell .shopping-category-toggle > span { color: var(--text-secondary); font-size: 13px; white-space: nowrap; }
+.journey-shell .shopping-category-toggle > span > span { margin-left: 10px; }
+.journey-shell .shopping-category-summary { list-style: none; margin: 16px 0 24px; padding: 0; border-top: 1px solid var(--border); }
+.journey-shell .shopping-category-summary li { border-bottom: 1px solid var(--border); }
+.journey-shell .shopping-category-summary button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 14px; border: 0; background: transparent; text-align: left; color: var(--text-primary); padding: 14px 0; }
+.journey-shell .shopping-category-summary button > span { min-width: 0; }
+.journey-shell .shopping-category-summary button > strong { white-space: nowrap; }
+.journey-shell .shopping-category-summary strong { font-size: 15px; }
+.journey-shell .shopping-category-copy { flex: 1; }
+.journey-shell .shopping-category-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; color: var(--primary); background: var(--primary-soft); border-radius: 8px; }
+.journey-shell .shopping-category-mark { display: inline-flex; color: var(--primary); }
+.journey-shell .shopping-category-toggle > .shopping-category-name { display: inline-flex; align-items: center; gap: 8px; color: var(--text-primary); font-size: 15px; white-space: normal; text-align: left; }
+.journey-shell .shopping-category-summary small { display: block; color: var(--text-secondary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.journey-shell .shopping-category-total { display: flex; justify-content: space-between; padding: 14px 0; font-size: 14px; }
+.journey-shell .shopping-checklist .smart-checklist-list > li[data-cancelled=true] .smart-checklist-title strong { color: var(--text-secondary); text-decoration: line-through; }
+.journey-shell .shopping-detail .smart-checklist-date { max-width: 100%; }

@@ -40,6 +40,7 @@ import CollapsibleFilters from './CollapsibleFilters.jsx';
 import SmartChecklist, { PreparationProgress } from './SmartChecklist.jsx';
 import { checklistProcedureProgress } from '../checklistTiming.js';
 import PackingChecklist from './PackingChecklist.jsx';
+import ShoppingChecklist from './ShoppingChecklist.jsx';
 import './NotionTravel.css';
 import './JourneyEditorial.css';
 import './JourneyManagement.css';
@@ -411,6 +412,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
       filters: { ...previous.filters, [nextTab]: { query: row.title, category: null } },
       opened: [...new Set([...previous.opened, `${row.sourceSection ?? nextTab}:${row.id}`])],
       ...(nextTab === 'checklist' && { checklistSelected: row.id, checklistFilter: { ...previous.checklistFilter, query: row.title, group: '전체', state: '전체' } }),
+      ...(nextTab === 'shopping' && { shoppingSelected: row.id, shoppingFilter: { ...previous.shoppingFilter, query: row.title, category: '', status: '전체' }, shoppingCollapsed: [] }),
     }));
     selectTab(nextTab);
   };
@@ -443,7 +445,15 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
           onFilter={change => setView(previous => ({ ...previous, checklistFilter: { ...previous.checklistFilter, ...change } }))}
           selectedId={view.checklistSelected} onSelect={id => setView(previous => ({ ...previous, checklistSelected: id }))}
           onSavingChange={onSavingChange} onDataRefresh={onDataRefresh} renderBody={row => <RecordDetails key={`${row.id}:${row.version}`} tripId={data.trip.id} itemId={row.id} section="checklist" />} />}
-        {!['overview', 'today', 'packing', 'photos', 'info', 'checklist'].includes(tab) && (
+        {tab === 'shopping' && <ShoppingChecklist trip={data.trip} rows={data.sections.shopping} filter={view.shoppingFilter}
+          onFilter={change => setView(previous => ({ ...previous, shoppingFilter: { ...previous.shoppingFilter, ...change } }))}
+          selectedId={view.shoppingSelected} onSelect={id => setView(previous => ({ ...previous, shoppingSelected: id }))}
+          collapsed={view.shoppingCollapsed} onCollapsed={shoppingCollapsed => setView(previous => ({ ...previous, shoppingCollapsed }))}
+          collection={view.shoppingView === 'collection'} onCollection={collection => setView(previous => ({ ...previous, shoppingView: collection ? 'collection' : 'list' }))}
+          now={now} zone={tripCalendar(data.trip, now).zone} pending={savingChecklist} onSavingChange={onSavingChange} onPinRequired={onPinRequired} onDataRefresh={onDataRefresh}
+          expenses={data.sections.expenses} onOpenExpense={row => openRecord('expenses', row)}
+          renderBody={row => <RecordDetails key={`${row.id}:${row.version}`} tripId={data.trip.id} itemId={row.id} section={row.sourceSection ?? 'shopping'} />} />}
+        {!['overview', 'today', 'packing', 'photos', 'info', 'checklist', 'shopping'].includes(tab) && (
           <section className="travel-section" aria-label={TABS[tab]}>
             <header className="travel-section-heading">
               <div><h2>{TABS[tab]}</h2>{!shoppingUnconfigured && !showStatistics && <p>{historyItems.length}개 항목</p>}</div>

@@ -65,6 +65,33 @@ const cookie = auth.headers['Set-Cookie'].split(';')[0];
 const expiresAt = Number(cookie.split('=')[1].split('.')[0]);
 const read = (url, fetcher) => request(url, fetcher, { headers: { cookie } });
 
+test('shopping completion requires PIN, exact source and a single matching trip; legacy shopping remains scoped', async () => {
+  const shopping = row('shopping', { 품목: title('QA 쇼핑'), 여행: relation(tripId),
+    상태: { id: 'status', type: 'status', status: { name: '예정' } }, 우선순위: { id: 'priority', type: 'select', select: { name: '보통' } } });
+  shopping.last_edited_time = '2026-12-04T00:00:00.000Z';
+  const target = `${path}?section=shopping&itemId=${shopping.id}`;
+  const body = { field: 'status', value: '완료', version: shopping.last_edited_time };
+  const writes = [];
+  const fetcher = async (url, init) => {
+    if (init.method === 'PATCH') { writes.push({ url, init }); return Response.json(shopping); }
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+    assert.ok(url.endsWith(`/pages/${shopping.id}`)); return Response.json(shopping);
+  };
+  assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: pinHeaders })).statusCode, 401);
+  assert.equal(writes.length, 0);
+  const send = change => request(target, fetcher, { method: 'PATCH', body: { ...body, ...change }, headers: { ...pinHeaders, cookie } });
+  assert.equal((await send()).statusCode, 200); assert.equal(writes.length, 1);
+  assert.deepEqual(JSON.parse(writes[0].init.body), { properties: { status: { status: { name: '완료' } } } });
+  assert.equal((await send({ field: 'category', value: '뷰티' })).statusCode, 400);
+  shopping.properties.여행 = relation(otherTripId); assert.equal((await send()).statusCode, 404);
+  shopping.properties.여행 = relation(tripId, otherTripId); assert.equal((await send()).statusCode, 404);
+  shopping.properties.여행 = relation(tripId); shopping.parent.data_source_id = sources.checklist;
+  assert.equal((await send()).statusCode, 404);
+  shopping.properties['할 일'] = title('이전 쇼핑'); shopping.properties.분류 = { type: 'select', select: { name: '쇼핑' } };
+  assert.equal((await send()).statusCode, 200); assert.equal(writes.length, 2);
+  shopping.archived = true; assert.equal((await send()).statusCode, 404); assert.equal(writes.length, 2);
+});
+
 test('checklist PATCH requires verified trip PIN and exact source/trip ownership', async () => {
   const item = row('checklist', { '할 일': title('QA 준비'), 여행: relation(tripId),
     상태: { id: 'status', type: 'status', status: { name: '예정' } }, 분류: { type: 'select', select: { name: '서류' } },
@@ -97,7 +124,7 @@ test('checklist PATCH requires verified trip PIN and exact source/trip ownership
   item.properties.여행 = relation(tripId); item.parent.data_source_id = sources.shopping;
   assert.equal((await request(target, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
   assert.equal(writes.length, 2);
-  assert.equal((await request(`${path}?section=shopping&itemId=${item.id}`, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 405);
+  assert.equal((await request(`${path}?section=shopping&itemId=${item.id}`, fetcher, { method: 'PATCH', body, headers: { ...pinHeaders, cookie } })).statusCode, 404);
 });
 
 test('schedule cities and trip default resolve only inside the authenticated trip city relation', async () => {
@@ -642,7 +669,8 @@ test('detail verifies each data source and scopes every section to exactly one t
   assert.equal(res.body.sections.shopping[0].fields.분류, '캐릭터·굿즈');
   assert.equal(res.body.sections.shopping[0].fields.구매예정일, '2026-12-05');
   assert.deepEqual(res.body.sections.shopping[0].deadline, { start: '2026-12-04T10:00:00', end: null, timeZone: 'Asia/Macau' });
-  assert.equal(res.body.sections.shopping[0].fields['관련 지출'], undefined);
+  assert.equal(res.body.sections.shopping[0].fields['관련 지출'], '교통비');
+  assert.deepEqual(res.body.sections.shopping[0].expenseIds, [expense.id]);
   const movedShopping = res.body.sections.shopping[1];
   assert.equal(movedShopping.title, '택배 수령');
   assert.equal(movedShopping.sourceSection, 'checklist');

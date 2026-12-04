@@ -10,6 +10,7 @@ import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos
 import { bookingBriefing, notionDate, visitPlanning } from './travelPlanning.js';
 import { updateChecklist } from './checklist-write.js';
 import { updatePacking } from './packing-write.js';
+import { updateShopping } from './shopping-write.js';
 
 const ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const SECTIONS = {
@@ -39,6 +40,14 @@ function project(page, [title, ...fields]) {
     title: propertyValue(page.properties[title]) || '제목 없음',
     fields: Object.fromEntries(fields.map(name => [name, propertyValue(page.properties[name])])),
   };
+}
+
+function shoppingMetadata(page) {
+  const related = page.properties['관련 지출'];
+  return { version: page.last_edited_time ?? null, deadline: notionDate(page.properties.기한), purchaseDate: notionDate(page.properties.구매예정일),
+    editable: Object.fromEntries([['status', '상태', 'status'], ['priority', '우선순위', 'select']].map(([key, name, type]) =>
+      [key, page.properties[name]?.type === type && typeof page.properties[name]?.id === 'string'])),
+    expenseIds: related?.type === 'relation' && related.has_more === false && Array.isArray(related.relation) ? related.relation.map(link => link.id) : [] };
 }
 
 function bookingDetails(page) {
@@ -116,7 +125,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
   if (itemRequest && (!tripId || !(coverRequest || photoRequest || otherItemRequest))) {
     return respond(res, 400, { error: 'invalid_item_request' });
   }
-  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : (recordRequest && itemSection === 'checklist') || packingRequest ? ['GET', 'PATCH'] : ['GET'];
+  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : (recordRequest && ['checklist', 'shopping'].includes(itemSection)) || packingRequest ? ['GET', 'PATCH'] : ['GET'];
   if (!methods.includes(req.method)) {
     res.setHeader('Allow', methods.join(', '));
     return respond(res, 405, { error: 'method_not_allowed' });
@@ -285,10 +294,17 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     if (itemRequest) {
       const itemId = itemIds[0].toLowerCase();
       const source = sources[itemSection];
-      if (!source) return respond(res, 404, { error: 'item_not_found' });
+      if (!source && itemSection !== 'shopping') return respond(res, 404, { error: 'item_not_found' });
       const item = await readPage(itemId);
-      if (!belongsTo(item, source) || item.id !== itemId || !belongsToTrip(item, tripId)) {
+      const legacyShopping = itemSection === 'shopping' && belongsTo(item, sources.checklist) &&
+        item.properties['할 일']?.type === 'title' && propertyValue(item.properties.분류) === '쇼핑';
+      if ((!(source && belongsTo(item, source)) && !legacyShopping) || item.id !== itemId || !belongsToTrip(item, tripId) ||
+          (req.method === 'PATCH' && itemSection === 'shopping' && !legacyShopping && item.properties.품목?.type !== 'title')) {
         return respond(res, 404, { error: 'item_not_found' });
+      }
+      if (req.method === 'PATCH' && itemSection === 'shopping') {
+        const [status, body] = await updateShopping(req, item, { token, fetcher, signal, behindVercel, legacy: legacyShopping });
+        return respond(res, status, body);
       }
       if (req.method === 'PATCH') {
         let zone = null;
@@ -319,11 +335,13 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
         if (key === 'checklist' && propertyValue(page.properties.분류) === '쇼핑') {
           checklistShopping.push({
             ...project(page, ['할 일', ...SECTIONS.shopping.slice(1)]),
+            ...shoppingMetadata(page),
             sourceSection: 'checklist',
           });
           return [];
         }
         const row = project(page, fields);
+        if (key === 'shopping') Object.assign(row, shoppingMetadata(page));
         if (key === 'schedule') {
           Object.assign(row, scheduleDetails(page));
           scheduleCityProperties.set(row.id, page.properties.도시);
@@ -370,6 +388,11 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     }
 
     if (checklistShopping.length) sections.shopping = [...(sections.shopping ?? []), ...checklistShopping];
+    const expenseNames = new Map(sections.expenses.map(row => [row.id, row.title]));
+    for (const row of sections.shopping ?? []) {
+      row.expenseIds = row.expenseIds.filter(id => expenseNames.has(id));
+      row.fields['관련 지출'] = row.expenseIds.map(id => expenseNames.get(id)).join(', ') || null;
+    }
     const checklistIds = new Set(sections.checklist.map(row => row.id));
     for (const row of sections.checklist) {
       row.relationIncomplete ||= row.parentIds.some(id => !checklistIds.has(id));

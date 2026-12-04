@@ -22,7 +22,7 @@
 .journey-shell .smart-checklist-list > li { border: 1px solid #e0e4dc; border-radius: 10px; background: #fff; overflow: hidden; min-width: 0; }
 .journey-shell .smart-checklist-row { display: flex; align-items: flex-start; min-width: 0; }
 .journey-shell .smart-checklist-check { flex: 0 0 44px; min-height: 52px; display: grid; place-items: center; cursor: pointer; padding-top: 4px; }
-.journey-shell .smart-checklist input[type=checkbox] { appearance: none; display: grid; place-content: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; max-width: 20px; max-height: 20px; padding: 0; margin: 0; border: 1px solid #a6b4aa; border-radius: 50%; background: #fff; cursor: pointer; flex: 0 0 20px; }
+.journey-shell .smart-checklist input[type=checkbox] { appearance: none; display: grid; place-content: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; max-width: 20px; max-height: 20px; padding: 0; margin: 0; border: 1px solid #7d8d82; border-radius: 50%; background: #fff; cursor: pointer; flex: 0 0 20px; }
 .journey-shell .smart-checklist input[type=checkbox]:checked, .journey-shell .smart-checklist input[type=checkbox]:indeterminate { background: var(--primary); border-color: var(--primary); color: #fff; }
 .journey-shell .smart-checklist input[type=checkbox]:checked::before { content: '✓'; font: 600 15px/1 sans-serif; }
 .journey-shell .smart-checklist input[type=checkbox]:indeterminate::before { content: '−'; font: 600 17px/1 sans-serif; }

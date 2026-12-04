@@ -5,6 +5,7 @@ import './SmartChecklist.css';
 import { checklistDue } from '../checklistTiming.js';
 import { smartChecklistGroups } from '../checklistSmart.js';
 import { formatDateTime } from '../dateDisplay.js';
+import ChecklistRow from './ChecklistRow.jsx';
 
 const errors = {
   checklist_conflict: '다른 곳에서 변경된 항목입니다. 최신 내용을 확인하고 다시 시도해 주세요.',
@@ -126,16 +127,12 @@ export default function SmartChecklist({ tripId, trip, rows: sourceRows, filter:
     return due && <span className="smart-checklist-due" data-overdue={due.overdue}>{due.label}</span>;
   }
   function list(entries) {
-    return <ul className="smart-checklist-list">{entries.map(row => <li key={row.id} data-done={checklistDone(row)}>
-      <div className="smart-checklist-row"><label className="smart-checklist-check">{checkbox(row)}</label>
-        <button id={`record-${row.id}`} className="smart-checklist-title" type="button" aria-expanded={selectedId === row.id}
-          onClick={() => onSelect(selectedId === row.id ? null : row.id)}>
-          <span className="smart-checklist-row-top"><span className="smart-checklist-priority" data-priority={row.fields.우선순위 ?? ''}>{priorityLabel(row)}</span>
-            <span>{checklistState(row)}</span></span>
-          <strong>{row.title}</strong><span className="smart-checklist-meta"><span>{formatDateTime(row.fields.기한).split(' ~ ').map((date, index) => <span className="smart-checklist-date" key={index}>{index > 0 && ' ~ '}{date}</span>)}{row.fields.기한 && row.fields.분류 && ' · '}{row.fields.분류}{management(row) === '미분류' && ' · 미분류'}</span><span>{dueBadge(row)}<span aria-hidden="true">{selectedId === row.id ? '⌃' : '⌄'}</span></span></span>
-        </button></div>
+    return <ul className="smart-checklist-list">{entries.map(row => <ChecklistRow key={row.id} row={row} done={checklistDone(row)} state={checklistState(row)} priority={priorityLabel(row)}
+      disabled={busy || pending || !row.version || !row.editable?.[completionField(row)]} selected={selectedId === row.id}
+      onComplete={() => complete(row)} onSelect={() => onSelect(selectedId === row.id ? null : row.id)} metaRight={dueBadge(row)}
+      meta={<>{formatDateTime(row.fields.기한).split(' ~ ').map((date, index) => <span className="smart-checklist-date" key={index}>{index > 0 && ' ~ '}{date}</span>)}{row.fields.기한 && row.fields.분류 && ' · '}{row.fields.분류}{management(row) === '미분류' && ' · 미분류'}</>}>
       {!wide && selectedId === row.id && detail(row)}
-    </li>)}</ul>;
+    </ChecklistRow>)}</ul>;
   }
   return <section className="travel-section smart-checklist" aria-label="체크리스트">
     <PreparationProgress rows={rows} />

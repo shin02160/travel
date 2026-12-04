@@ -73,21 +73,22 @@ async page => {
     row(34,'진행중-임박',{상태:'진행중',기한:'2026-12-01'}),
     row(35,'완료-두번째',{상태:'완료',기한:'2026-11-01'}),
     row(36,'예정-기한지남',{상태:'예정',기한:'2026-11-30'})];
-  const expected=['진행중-임박','진행중-기한늦음','예정-기한지남','예정-임박','예정-기한없음','완료-첫번째','완료-두번째'];
+  // v1.1 replaces state-rank sorting with per-category deadline sorting.
+  const unfinished=['예정-기한지남','진행중-임박','예정-임박','진행중-기한늦음','예정-기한없음'];
+  const expected=[...unfinished,'완료-두번째','완료-첫번째'];
   for (const width of [390,1440]) {
     await page.setViewportSize({width,height:844});
     // Smart checklist has its own priority/deadline and grouping QA.
     for (const tab of ['shopping']) {
       await page.goto(`http://127.0.0.1:5186/#trip=${ids[0]}&tab=${tab}`);
-      const list = page.locator(`.journey-records-${tab}`);
+      const list = page.locator('.shopping-checklist');
       await list.waitFor();
-      const titles=()=>list.locator('h3 .travel-item-toggle > span:nth-child(2)').allTextContents();
-      check(JSON.stringify(await titles())===JSON.stringify(expected), `State and deadline order ${tab} ${width}`);
-      if (await page.getByRole('button',{name:'검색·필터',exact:true}).getAttribute('aria-expanded') === 'false') await page.getByRole('button',{name:'검색·필터',exact:true}).click();
+      const titles=()=>list.locator('.smart-checklist-title > strong').allTextContents();
+      await list.locator('.smart-checklist-chips').getByRole('button',{name:'미완료',exact:true}).click();
+      check(JSON.stringify(await titles())===JSON.stringify(unfinished), `Incomplete deadline order ${tab} ${width}`);
       check(await page.getByRole('combobox',{name:'표시 순서',exact:true}).count()===0, `Obsolete order selector removed ${tab} ${width}`);
-      await page.getByRole('button',{name:'미완료',exact:true}).click();
-      check(JSON.stringify(await titles())===JSON.stringify(expected.slice(0,5)), `Incomplete filter keeps sorted order ${tab} ${width}`);
-      await page.getByRole('button',{name:'모든 상태',exact:true}).click();
+      await list.locator('.smart-checklist-chips').getByRole('button',{name:'전체',exact:true}).click();
+      check(JSON.stringify(await titles())===JSON.stringify(expected), `Completed items remain after unfinished in all filter ${tab} ${width}`);
       if(tab==='shopping') {
         await page.getByRole('button',{name:'컬렉션',exact:true}).click();
         check(JSON.stringify(await titles())===JSON.stringify(expected), `Shopping collection keeps order ${width}`);

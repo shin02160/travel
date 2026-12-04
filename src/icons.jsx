@@ -33,6 +33,12 @@ export function Icon({ name, size = 18, color = 'currentColor', strokeWidth = 1.
     arrowRight: ['M5 12h14', 'M12 5l7 7-7 7'],
     calendar: ['M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z', 'M16 2v4', 'M8 2v4', 'M3 10h18'],
     notion: ['M4 4h16v16H4z'], // placeholder
+    shoppingBag: ['M5 7h14l2 14H3L5 7z', 'M8 8V6a4 4 0 0 1 8 0v2'],
+    gift: ['M3 8h18v4H3z', 'M5 12v9h14v-9', 'M12 8v13', 'M12 8H7a3 3 0 1 1 3-3l2 3z', 'M12 8h5a3 3 0 1 0-3-3l-2 3z'],
+    coffee: ['M4 8h13v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z', 'M17 9h2a3 3 0 0 1 0 6h-2', 'M7 2v3', 'M11 2v3', 'M15 2v3'],
+    cookie: ['M21 12a9 9 0 1 1-9-9 5 5 0 0 0 5 5 4 4 0 0 0 4 4z', 'M7 10h.01', 'M8 16h.01', 'M13 14h.01', 'M15 18h.01'],
+    shirt: ['M8 3l-5 3-2 5 5 2v9h12v-9l5-2-2-5-5-3a4 4 0 0 1-8 0z'],
+    package: ['M12 2L3 7v10l9 5 9-5V7l-9-5z', 'M3 7l9 5 9-5', 'M12 12v10', 'M7.5 4.5l9 5'],
     pencil: ['M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7', 'M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z'],
   };
 
