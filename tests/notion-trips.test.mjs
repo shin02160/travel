@@ -797,6 +797,37 @@ test('packing reads only the named direct child page of the unlocked trip', asyn
   assert.equal(bodyCalls, 1);
 });
 
+test('packing PATCH requires the trip PIN and revalidates page and block ownership', async () => {
+  const pageId = randomUUID(), blockId = randomUUID(), otherBlock = randomUUID();
+  const endpoint = `${path}?section=packing`;
+  let foreignPage = false, archived = false, includeBlock = true;
+  const version = '2026-12-04T00:00:00.000Z';
+  const body = { blockId, checked: true, version };
+  const writes = [];
+  const fetcher = async (url, init) => {
+    if (init.method === 'PATCH') { writes.push({ url, init }); return Response.json({ id: blockId }); }
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+    if (url.includes(`/blocks/${tripId}/children`)) return list([{ id: pageId, type: 'child_page', child_page: { title: '공통 준비물 간편 체크' } }]);
+    if (url.endsWith(`/pages/${pageId}`)) return Response.json({ object: 'page', id: pageId, archived,
+      parent: { type: 'page_id', page_id: foreignPage ? otherTripId : tripId } });
+    assert.ok(url.includes(`/blocks/${pageId}/children`));
+    return list(includeBlock ? [{ id: blockId, type: 'to_do', last_edited_time: version, to_do: { checked: false, rich_text: [{ plain_text: '여권' }] } }] : []);
+  };
+  const send = change => request(endpoint, fetcher, { method: 'PATCH', headers: { ...pinHeaders, cookie }, body: { ...body, ...change } });
+  assert.equal((await request(endpoint, () => assert.fail('unauthenticated upstream call'), { method: 'PATCH', body, headers: pinHeaders })).statusCode, 401);
+  const readResult = await read(endpoint, fetcher);
+  assert.equal(readResult.body.blocks[0].version, version);
+  assert.equal(writes.length, 0);
+  assert.equal((await send()).statusCode, 200); assert.equal(writes.length, 1);
+  assert.deepEqual(JSON.parse(writes[0].init.body), { to_do: { checked: true } });
+  assert.equal((await send({ blockId: otherBlock })).statusCode, 404);
+  assert.equal((await send({ version: 'old' })).statusCode, 409);
+  includeBlock = false; assert.equal((await send()).statusCode, 404);
+  foreignPage = true; assert.equal((await send()).statusCode, 404);
+  foreignPage = false; archived = true; assert.equal((await send()).statusCode, 404);
+  assert.equal(writes.length, 1);
+});
+
 test('429 honors Retry-After and upstream failures never look like empty data', async () => {
   let count = 0;
   const recovered = await read('/api/trips', async () => ++count === 1

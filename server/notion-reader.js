@@ -100,7 +100,7 @@ function notionReader(token, fetcher, signal) {
     } while (cursor);
   }
 
-  async function readItemBody(pageId) {
+  async function readItemBody(pageId, { editable = false } = {}) {
     let remaining = 300;
     let partial = false;
 
@@ -135,6 +135,7 @@ function notionReader(token, fetcher, signal) {
             type: block.type,
             text: value,
             checked: block.type === 'to_do' && block.to_do?.checked === true,
+            ...(editable && block.type === 'to_do' && { version: typeof block.last_edited_time === 'string' ? block.last_edited_time : null }),
             children: block.has_children === true ? await children(block.id, depth + 1) : [],
           });
         }

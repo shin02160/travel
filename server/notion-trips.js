@@ -9,6 +9,7 @@ import { INFO_CATEGORIES } from '../src/destinationCities.js';
 import { fetchPhoto, galleryPhotos, selectCover, sendPhoto } from './trip-photos.js';
 import { bookingBriefing, notionDate, visitPlanning } from './travelPlanning.js';
 import { updateChecklist } from './checklist-write.js';
+import { updatePacking } from './packing-write.js';
 
 const ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const SECTIONS = {
@@ -115,7 +116,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
   if (itemRequest && (!tripId || !(coverRequest || photoRequest || otherItemRequest))) {
     return respond(res, 400, { error: 'invalid_item_request' });
   }
-  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : recordRequest && itemSection === 'checklist' ? ['GET', 'PATCH'] : ['GET'];
+  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : (recordRequest && itemSection === 'checklist') || packingRequest ? ['GET', 'PATCH'] : ['GET'];
   if (!methods.includes(req.method)) {
     res.setHeader('Allow', methods.join(', '));
     return respond(res, 405, { error: 'method_not_allowed' });
@@ -274,7 +275,11 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           page.archived || page.in_trash || page.is_archived) {
         return respond(res, 404, { error: 'packing_not_found' });
       }
-      return sendData({ sourceId: pageId, ...await reader.readItemBody(pageId) });
+      if (req.method === 'PATCH') {
+        const [status, body] = await updatePacking(req, { reader, pageId, token, fetcher, signal, behindVercel });
+        return respond(res, status, body);
+      }
+      return sendData({ sourceId: pageId, ...await reader.readItemBody(pageId, { editable: true }) });
     }
 
     if (itemRequest) {

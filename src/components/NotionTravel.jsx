@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { analyticsPath, redactAnalyticsEvent } from '../travelAnalytics.js';
 import { Icon } from '../icons.jsx';
@@ -39,6 +39,7 @@ import TripBudgetSummary from './TripBudgetSummary.jsx';
 import CollapsibleFilters from './CollapsibleFilters.jsx';
 import SmartChecklist, { PreparationProgress } from './SmartChecklist.jsx';
 import { checklistProcedureProgress } from '../checklistTiming.js';
+import PackingChecklist from './PackingChecklist.jsx';
 import './NotionTravel.css';
 import './JourneyEditorial.css';
 import './JourneyManagement.css';
@@ -432,15 +433,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
         {tab === 'today' && <TodayDashboard data={data} selectedDate={selectedDate} onDateChange={onDateChange} now={now}
           mode={view.todayView} onModeChange={todayView => setView(previous => ({ ...previous, todayView }))}
           onOpenBooking={row => openRecord('bookings', row)} />}
-        {tab === 'packing' && (
-          <section className="travel-section" aria-label="간편 체크리스트">
-            <header className="travel-section-heading"><h2>간편 체크리스트</h2></header>
-            <p className="travel-packing-note">Notion의 공통 준비물 간편 체크 페이지입니다. 체크 상태는 Notion에서 변경해 주세요.</p>
-            <div className="travel-reader-card">
-              <RecordDetails key={lastRead} tripId={data.trip.id} section="packing" />
-            </div>
-          </section>
-        )}
+        {tab === 'packing' && <PackingChecklist tripId={data.trip.id} pending={savingChecklist} onSavingChange={onSavingChange} onPinRequired={onPinRequired} />}
         {tab === 'info' && <DestinationInfoTab key={`${data.trip.id}:${lastRead}`} trip={data.trip} now={now} />}
         {tab === 'photos' && (journeyStage(data.trip) === 'completed' ? <JourneyMemories trip={data.trip} rows={data.sections.schedule} now={now} gallery={gallery} onPinRequired={onPinRequired} /> : <TravelGallery {...gallery} onPinRequired={onPinRequired} />)}
         {tab === 'checklist' && <SmartChecklist tripId={data.trip.id} trip={data.trip} rows={items} filter={view.checklistFilter}
@@ -653,7 +646,7 @@ export default function NotionTravel() {
     setRoute({ tripId: nextTrip, tab: nextTab, selectedDate: date });
   };
 
-  const refresh = () => setRevision(value => value + 1);
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
   const enterTrip = async (id, nextTab = 'overview') => {
     if (entryPending.current) return;
     entryPending.current = true;
