@@ -64,3 +64,20 @@ export function calculatePaymentBudgets(expenses, config = emptyPaymentBudgets()
     remaining: budgets.card === null || cardMissing ? null : budgets.card - cardSpent }, missingCurrency,
     otherMethods: [...otherMethods].map(([method, count]) => ({ method, count })) };
 }
+
+
+// Display every supported currency, even before a budget or expense exists.
+// Destination preferences change order only; they never convert or mix money.
+export function paymentCurrencyOrder(trip, config = emptyPaymentBudgets()) {
+  const countries = new Set((trip.cities ?? []).map(city => city.countryCode));
+  const destination = trip.fields?.여행지 ?? '';
+  const preferred = [];
+  if (countries.has('CN') || /중국|광저우|상하이|주하이|China|Guangzhou|Shanghai/i.test(destination)) preferred.push('CNY');
+  if (countries.has('MO') || /마카오|Macau|Macao/i.test(destination)) preferred.push('MOP', 'HKD');
+  if (countries.has('HK') || /홍콩|Hong Kong/i.test(destination)) preferred.push('HKD');
+  if (countries.has('JP') || /일본|도쿄|오사카|Japan|Tokyo/i.test(destination)) preferred.push('JPY');
+  if (countries.has('US') || /미국|United States/i.test(destination)) preferred.push('USD');
+  if (countries.has('KR') || /한국|대한민국|부산|서울|목포|Korea|Busan|Seoul/i.test(destination)) preferred.push('KRW');
+  return [...new Set([...preferred, ...Object.keys(config.cash ?? {}), ...PAYMENT_CURRENCIES])]
+    .filter(currency => PAYMENT_CURRENCIES.includes(currency));
+}

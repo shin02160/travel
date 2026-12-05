@@ -463,7 +463,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
               <div><h2>{TABS[tab]}</h2>{!shoppingUnconfigured && !showStatistics && <p>{historyItems.length}개 항목</p>}</div>
               {tab === 'checklist' && <ChecklistProgress items={items} />}
             </header>
-            {tab === 'budgets' && <><TripBudgetSummary data={data} /><PaymentBudgets data={data} onSaved={onDataRefresh} onPinRequired={onPinRequired} onSavingChange={onSavingChange} /><h2>항목별 예산</h2></>}
+            {tab === 'budgets' && <><PaymentBudgets data={data} onSaved={onDataRefresh} onPinRequired={onPinRequired} onSavingChange={onSavingChange} /><details className="payment-krw-summary"><summary>전체 원화 환산 요약</summary><TripBudgetSummary data={data} /></details><h2>항목별 예산</h2></>}
             {isExpenses && <ExpenseTabs view={expenseView} onChange={value => setView(previous => ({ ...previous, expenseView: value }))} />}
             {isExpenses && (
               <div id="expense-panel-statistics" role="tabpanel" aria-labelledby="expense-tab-statistics" hidden={!showStatistics} tabIndex={0}>

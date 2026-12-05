@@ -81,3 +81,21 @@ test('configuration validation prevents bad precision, negative funds, unsupport
     { ...config, cash: { XXX: 100 } }, { ...config, cash: { CNY: null } }, { ...config, extra: 1 },
     JSON.parse('{"version":1,"cash":{"__proto__":100},"card":null}')]) assert.equal(validatePaymentBudgets(value), null);
 });
+
+test('all currencies remain visible with destination currencies first before any budget or spending exists', async () => {
+  const { paymentCurrencyOrder, PAYMENT_CURRENCIES } = await import('../src/paymentBudgets.js');
+  const order = paymentCurrencyOrder({ fields: { 여행지: '마카오 · 광저우' } });
+  assert.deepEqual(order.slice(0, 3), ['CNY', 'MOP', 'HKD']);
+  assert.deepEqual([...order].sort(), [...PAYMENT_CURRENCIES].sort());
+  assert.equal(paymentCurrencyOrder({ cities: [{ countryCode: 'JP' }], fields: {} })[0], 'JPY');
+  assert.equal(paymentCurrencyOrder({ cities: [{ countryCode: 'KR' }], fields: {} })[0], 'KRW');
+  assert.equal(paymentCurrencyOrder({ fields: {} }).length, 6);
+});
+
+test('blank category rows do not turn an unset total into a false zero or negative balance', () => {
+  const trip = { fields: { 총예산: 0 } };
+  const blanks = Array.from({ length: 8 }, () => ({ fields: { '예산 KRW': null } }));
+  assert.equal(tripBudgetValue(trip, blanks), null);
+  assert.equal(tripBudgetValue(trip, [{ fields: { '예산 KRW': 0 } }]), 0);
+  assert.equal(tripBudgetValue({ fields: { 총예산: 50000 } }, blanks), 50000);
+});
