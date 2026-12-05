@@ -1,0 +1,92 @@
+import { useId, useState } from 'react';
+import { calculatePaymentBudgets, currencyDigits, emptyPaymentBudgets, PAYMENT_CURRENCIES, validatePaymentBudgets } from '../paymentBudgets.js';
+import './PaymentBudgets.css';
+
+const money = (amount, currency) => amount === null ? '미정' : `${amount.toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: currencyDigits(currency) })} ${currency}`;
+const errors = {
+  invalid_payment_budget_change: '예산은 0 이상의 금액으로 입력해 주세요. 원화·엔화는 정수만 입력할 수 있습니다.',
+  payment_budget_conflict: '다른 곳에서 예산이 변경되었습니다. 새로고침 후 다시 설정해 주세요.',
+  payment_budget_save_failed: '저장하지 못했습니다. Notion 연동 권한과 연결 상태를 확인해 주세요.',
+  payment_budget_save_unknown: '저장 결과를 확인하지 못했습니다. 중복 저장하지 말고 새로고침해 확인해 주세요.',
+  payment_budget_property_unavailable: '이 여행의 예산 설정 항목을 사용할 수 없습니다.',
+  invalid_payment_budget_config: '저장된 예산 형식을 확인해 주세요. 기존 설정을 자동으로 덮어쓰지 않습니다.',
+};
+
+function Wallet({ title, item }) {
+  const approximate = item.estimated > 0;
+  return <article className="travel-reader-card payment-wallet" aria-label={title}>
+    <h3>{title}</h3>
+    <dl>
+      <div><dt>설정 예산</dt><dd>{item.budget === null ? '미설정' : money(item.budget, item.currency)}</dd></div>
+      <div><dt>사용액</dt><dd>{approximate && '≈ '}{money(item.spent, item.currency)}</dd></div>
+      <div><dt>{approximate ? '예상 잔액' : '잔액'}</dt><dd className={item.remaining < 0 ? 'travel-error-text' : undefined}>{item.budget === null ? '예산 설정 필요' : `${approximate && item.remaining !== null ? '≈ ' : ''}${money(item.remaining, item.currency)}`}</dd></div>
+    </dl>
+    {item.remaining < 0 && <p className="travel-error-text">설정 예산을 초과했습니다.</p>}
+    {item.incomplete && <p className="payment-budget-note">금액·통화가 미확인인 지출이 있어 잔액을 확정할 수 없습니다.</p>}
+    {approximate && <p className="payment-budget-note">환율로 환산한 예상액 {item.estimated}건 포함 · 원화 확정액 입력 시 갱신</p>}
+    <p className="payment-budget-note">반영된 결제완료 지출·환불 {item.count}건{item.missing ? ` · 금액 미확인 ${item.missing}건 제외` : ''}</p>
+  </article>;
+}
+
+export default function PaymentBudgets({ data, onSaved, onPinRequired, onSavingChange }) {
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const formId = useId();
+  const trip = data.trip;
+  const config = trip.paymentBudgets ?? emptyPaymentBudgets();
+  const totals = calculatePaymentBudgets(data.sections.expenses, config);
+  const editable = trip.paymentBudgetEditable && trip.paymentBudgetVersion && !trip.paymentBudgetIssue;
+  const startEdit = () => {
+    setDraft({ cash: Object.fromEntries(PAYMENT_CURRENCIES.map(currency => [currency, config.cash[currency]?.toString() ?? ''])),
+      card: config.card?.toString() ?? '', version: trip.paymentBudgetVersion });
+    setError(''); setMessage('');
+  };
+  const save = async event => {
+    event.preventDefault();
+    if (busy) return;
+    const budgets = validatePaymentBudgets({ version: 1, cash: Object.fromEntries(PAYMENT_CURRENCIES.filter(currency => draft.cash[currency].trim() !== '')
+      .map(currency => [currency, Number(draft.cash[currency])])), card: draft.card.trim() === '' ? null : Number(draft.card) });
+    if (!budgets) { setError(errors.invalid_payment_budget_change); return; }
+    setBusy(true); setError(''); onSavingChange?.(true);
+    try {
+      const response = await fetch(`/api/trips/${trip.id}?section=paymentBudgets`, {
+        method: 'PATCH', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: draft.version, budgets }),
+      });
+      if (response.status === 401 || response.status === 403) { onPinRequired(); throw new Error('여행 비밀번호를 다시 확인해 주세요.'); }
+      const saved = await response.json();
+      if (!response.ok) throw new Error(errors[saved.error] ?? '예산을 저장하지 못했습니다. 새로고침 후 확인해 주세요.');
+      if (saved.saved !== true || !validatePaymentBudgets(saved.paymentBudgets) || !saved.paymentBudgetVersion) throw new Error(errors.payment_budget_save_unknown);
+      onSaved({ ...data, trip: { ...trip, paymentBudgets: saved.paymentBudgets, paymentBudgetIssue: saved.paymentBudgetIssue,
+        paymentBudgetEditable: saved.paymentBudgetEditable, paymentBudgetVersion: saved.paymentBudgetVersion } });
+      setDraft(null); setMessage('결제 예산을 저장했습니다.');
+    } catch (failure) { setError(failure.message || errors.payment_budget_save_unknown); }
+    finally { setBusy(false); onSavingChange?.(false); }
+  };
+  return <section className="payment-budgets" aria-label="결제수단별 예산">
+    <header className="payment-budget-heading"><div><h2>현금·카드 예산</h2><p>이 여행의 결제완료 지출에서 사용액과 잔액을 자동 계산합니다.</p></div>
+      {!draft && <button type="button" className="travel-secondary" disabled={!editable} onClick={startEdit}>결제 예산 설정</button>}
+    </header>
+    <p className="payment-budget-note">현금은 통화별 현지 금액, 카드는 원화 기준입니다. 설정 예산은 유지하며 환불은 잔액에 복원합니다. 아래 항목별 예산과 중복 합산하지 않습니다.</p>
+    {!editable && <p role="status" className="payment-budget-note">{trip.paymentBudgetIssue ? errors.invalid_payment_budget_config : '예산 설정을 사용할 수 없습니다. 새로고침 후에도 같으면 연동 설정을 확인해 주세요.'}</p>}
+    {draft && <form id={formId} className="travel-reader-card payment-budget-form" onSubmit={save}>
+      <h3>결제 예산 설정</h3><p>빈칸은 미설정입니다. 0을 입력하면 예산 0으로 저장됩니다.</p>
+      <fieldset disabled={busy}><legend>현금 · 통화별 시작 예산</legend><div className="payment-budget-inputs">
+        {PAYMENT_CURRENCIES.map(currency => <label key={currency}><span>현금 {currency}</span><input aria-label={`현금 ${currency} 예산`} inputMode={currencyDigits(currency) ? 'decimal' : 'numeric'} type="number" min="0" max="1000000000000" step={currencyDigits(currency) ? '0.01' : '1'} value={draft.cash[currency]}
+          onChange={event => setDraft(previous => ({ ...previous, cash: { ...previous.cash, [currency]: event.target.value } }))} /></label>)}
+      </div></fieldset>
+      <fieldset disabled={busy}><legend>카드 · 여행 중 사용할 원화 예산</legend><label><span>카드 KRW</span><input aria-label="카드 원화 예산" type="number" inputMode="numeric" min="0" max="1000000000000" step="1" value={draft.card} onChange={event => setDraft(previous => ({ ...previous, card: event.target.value }))} /></label></fieldset>
+      <div className="payment-budget-actions"><button type="submit" disabled={busy} className="travel-secondary">{busy ? '저장 중…' : '예산 저장'}</button><button type="button" className="travel-secondary" disabled={busy} onClick={() => { setDraft(null); setError(''); }}>취소</button></div>
+    </form>}
+    {error && <p role="alert" className="travel-error-text">{error}</p>}
+    {message && <p role="status">{message}</p>}
+    <h3 className="payment-budget-subheading">현금 · 통화별</h3>
+    {totals.cash.length ? <div className="payment-wallets">{totals.cash.map(item => <Wallet key={item.currency} title={`현금 ${item.currency}`} item={item} />)}</div>
+      : <p className="payment-budget-note">현금 예산을 설정하거나 현금 지출을 등록하면 통화별 잔액을 표시합니다.</p>}
+    {totals.missingCurrency > 0 && <p className="payment-budget-note">통화 미입력·미지원 현금 {totals.missingCurrency}건은 집계에서 제외했습니다. 통화를 확인하면 잔액을 계산할 수 있습니다.</p>}
+    <Wallet title="카드 · 원화" item={totals.card} />
+    {totals.otherMethods.length > 0 && <p className="payment-budget-note">현금·카드 집계 제외: {totals.otherMethods.map(item => `${item.method} ${item.count}건`).join(' · ')}. 실제 결제수단을 확인해 주세요.</p>}
+  </section>;
+}

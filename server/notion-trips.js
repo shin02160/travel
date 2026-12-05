@@ -11,6 +11,7 @@ import { bookingBriefing, notionDate, visitPlanning } from './travelPlanning.js'
 import { updateChecklist } from './checklist-write.js';
 import { updatePacking } from './packing-write.js';
 import { updateShopping } from './shopping-write.js';
+import { paymentBudgetState, updatePaymentBudgets } from './payment-budgets.js';
 
 const ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const SECTIONS = {
@@ -112,6 +113,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
   const itemRequest = itemIds.length > 0 || itemSections.length > 0 || cityIds.length > 0 || photoParams;
   const itemSection = itemSections[0];
   const packingRequest = itemSections.length === 1 && itemSection === 'packing' && itemIds.length === 0;
+  const paymentBudgetRequest = itemSections.length === 1 && itemSection === 'paymentBudgets' && !itemIds.length && !cityIds.length && !photoParams;
   const infoRequest = itemSections.length === 1 && itemSection === 'info' && itemIds.length === 0 &&
     cityIds.length === 1 && /^[A-Z]{2}_[A-Z0-9_]+$/.test(cityIds[0]);
   const recordRequest = itemIds.length === 1 && ID.test(itemIds[0]) &&
@@ -123,11 +125,11 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     itemIds.length === 1 && ID.test(itemIds[0]) && photoFiles.length === 1 && /^(0|[1-9][0-9]{0,5})$/.test(photoFiles[0]);
   const coverRequest = itemSections.length === 1 && itemSection === 'cover' &&
     [...url.searchParams.keys()].every(key => key === 'section' || key === 'tripId');
-  const otherItemRequest = !photoParams && (infoRequest || (!cityIds.length && (packingRequest || recordRequest)));
+  const otherItemRequest = !photoParams && (paymentBudgetRequest || infoRequest || (!cityIds.length && (packingRequest || recordRequest)));
   if (itemRequest && (!tripId || !(coverRequest || photoRequest || receiptRequest || otherItemRequest))) {
     return respond(res, 400, { error: 'invalid_item_request' });
   }
-  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : (recordRequest && ['checklist', 'shopping'].includes(itemSection)) || packingRequest ? ['GET', 'PATCH'] : ['GET'];
+  const methods = tripId && !itemRequest ? ['GET', 'POST', 'DELETE'] : (recordRequest && ['checklist', 'shopping'].includes(itemSection)) || packingRequest || paymentBudgetRequest ? ['GET', 'PATCH'] : ['GET'];
   if (!methods.includes(req.method)) {
     res.setHeader('Allow', methods.join(', '));
     return respond(res, 405, { error: 'method_not_allowed' });
@@ -212,6 +214,12 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
       if (req.method === 'POST') return unlockTrip(req, res, respond, tripId, config, env, fetcher, behindVercel, preparedPin);
       expiresAt = tripSessionExpiry(req, tripId, config);
       if (!expiresAt) return respond(res, 401, { error: 'trip_pin_required' });
+    }
+
+    if (paymentBudgetRequest) {
+      if (req.method === 'GET') return sendData(paymentBudgetState(trip));
+      const [status, body] = await updatePaymentBudgets(req, trip, { token, fetcher, signal, behindVercel });
+      return respond(res, status, body);
     }
 
     if (receiptRequest) {
@@ -447,7 +455,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
       event.cityIssue = issue;
     }
     const [start, end = start] = propertyValue(trip.properties.여행기간)?.split(' ~ ') ?? [];
-    return sendData({ trip: { ...project(trip, TRIP_FIELDS), cities, citiesError,
+    return sendData({ trip: { ...project(trip, TRIP_FIELDS), cities, citiesError, ...paymentBudgetState(trip),
       ...tripCityCalendar(trip, linkedCities, start, end) }, sections });
   } catch (error) {
     if (res.headersSent || res.destroyed) return;

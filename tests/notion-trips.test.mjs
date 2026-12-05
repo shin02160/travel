@@ -964,3 +964,40 @@ test('receipt proxy rejects non-images, untrusted hosts and missing attachments'
     if (['external', 'missing'].includes(mode)) assert.equal(downloads, 0);
   }
 });
+
+test('payment budgets remain private and writable only with the matching trip PIN and source', async () => {
+  const endpoint = `${path}?section=paymentBudgets`;
+  const budgets = { version: 1, cash: { CNY: 1000 }, card: 500000 };
+  const config = { id: 'wallet-config', type: 'rich_text', rich_text: [] };
+  const version = '2026-12-05T00:00:00.000Z';
+  const page = { ...trip, last_edited_time: version, properties: { ...trip.properties, '결제수단별 예산': config } };
+  const never = () => assert.fail('unauthenticated requests cannot read or write budgets');
+  assert.equal((await request(endpoint, never, { method: 'PATCH', headers: pinHeaders, body: { version, budgets } })).statusCode, 401);
+  assert.equal((await request(`/api/trips/${otherTripId}?section=paymentBudgets`, never, { headers: { cookie } })).statusCode, 401);
+  let writes = 0;
+  const fetcher = async (url, init) => {
+    if (init.method === 'PATCH') {
+      writes++;
+      assert.equal(url, `https://api.notion.com/v1/pages/${tripId}`);
+      return Response.json({ ...page, last_edited_time: '2026-12-05T00:01:00.000Z', properties: {
+        ...page.properties, '결제수단별 예산': { ...config, rich_text: [{ plain_text: JSON.stringify(budgets) }] },
+      } });
+    }
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(page);
+    return list([]);
+  };
+  const loaded = await read(endpoint, fetcher);
+  assert.equal(loaded.body.paymentBudgetEditable, true);
+  assert.equal(loaded.body.paymentBudgetVersion, version);
+  const saved = await request(endpoint, fetcher, { method: 'PATCH', headers: { ...pinHeaders, cookie }, body: { budgets, version } });
+  assert.equal(saved.statusCode, 200);
+  assert.deepEqual(saved.body.paymentBudgets, budgets);
+  assert.equal(writes, 1);
+  const wrongSource = await request(endpoint, async () => Response.json({ ...page, parent: { type: 'data_source_id', data_source_id: sources.expenses } }),
+    { method: 'PATCH', headers: { ...pinHeaders, cookie }, body: { budgets, version } });
+  assert.equal(wrongSource.statusCode, 404);
+  assert.equal(writes, 1);
+  const listing = await request('/api/trips', async url => list(url.endsWith(`/data_sources/${sources.trips}/query`) ? [page] : []));
+  assert.equal(listing.statusCode, 200);
+  assert.ok(!JSON.stringify(listing.body).includes('paymentBudget'));
+});

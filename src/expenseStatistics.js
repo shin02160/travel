@@ -18,7 +18,7 @@ function breakdown(totals, total) {
   return { categories, hasNegativeCategory, showRatio };
 }
 
-function wonAmount(expense) {
+export function expenseWonAmount(expense) {
   const { fields, posting } = expense;
   let amount = fields['원화 확정액'];
   if (!Number.isFinite(amount)) {
@@ -58,7 +58,7 @@ export function calculateExpenseStatistics(expenses, budgetValue, { start = '', 
       }
       if ((start && day < start) || (end && day > end)) continue;
     }
-    const amount = wonAmount(expense);
+    const amount = expenseWonAmount(expense);
     if (amount === null) {
       missingAmount++;
       const currency = fields.통화 || '통화 미입력';

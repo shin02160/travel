@@ -37,6 +37,7 @@ import { essentialsRows, recordSearch } from '../essentialsPresentation.js';
 import { tripBudgetValue } from '../tripBudget.js';
 import { lockTripEntry } from '../tripEntry.js';
 import TripBudgetSummary from './TripBudgetSummary.jsx';
+import PaymentBudgets from './PaymentBudgets.jsx';
 import CollapsibleFilters from './CollapsibleFilters.jsx';
 import SmartChecklist, { PreparationProgress } from './SmartChecklist.jsx';
 import { checklistProcedureProgress } from '../checklistTiming.js';
@@ -462,7 +463,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
               <div><h2>{TABS[tab]}</h2>{!shoppingUnconfigured && !showStatistics && <p>{historyItems.length}개 항목</p>}</div>
               {tab === 'checklist' && <ChecklistProgress items={items} />}
             </header>
-            {tab === 'budgets' && <TripBudgetSummary data={data} />}
+            {tab === 'budgets' && <><TripBudgetSummary data={data} /><PaymentBudgets data={data} onSaved={onDataRefresh} onPinRequired={onPinRequired} onSavingChange={onSavingChange} /><h2>항목별 예산</h2></>}
             {isExpenses && <ExpenseTabs view={expenseView} onChange={value => setView(previous => ({ ...previous, expenseView: value }))} />}
             {isExpenses && (
               <div id="expense-panel-statistics" role="tabpanel" aria-labelledby="expense-tab-statistics" hidden={!showStatistics} tabIndex={0}>
@@ -622,7 +623,7 @@ export default function NotionTravel() {
     };
     void load();
     const refreshExpenses = () => {
-      if (tripId && document.visibilityState === 'visible' && readRoute().tab === 'expenses') void load();
+      if (tripId && document.visibilityState === 'visible' && ['expenses', 'budgets'].includes(readRoute().tab)) void load();
     };
     const expenseTimer = tripId ? setInterval(refreshExpenses, 60_000) : undefined;
     return () => {
