@@ -12,6 +12,7 @@ import { updateChecklist } from './checklist-write.js';
 import { updatePacking } from './packing-write.js';
 import { updateShopping } from './shopping-write.js';
 import { paymentBudgetState, updatePaymentBudgets } from './payment-budgets.js';
+import { nativeBudget } from './native-budgets.js';
 
 const ID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const SECTIONS = {
@@ -372,6 +373,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           return [];
         }
         const row = project(page, fields);
+        if (key === 'budgets') row.nativeBudget = nativeBudget(page);
         if (key === 'shopping') Object.assign(row, shoppingMetadata(page));
         if (key === 'schedule') {
           Object.assign(row, scheduleDetails(page));

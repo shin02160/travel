@@ -66,7 +66,7 @@ export function calculatePaymentBudgets(expenses, config = emptyPaymentBudgets()
 }
 
 
-// Display every supported currency, even before a budget or expense exists.
+// Stable order for supported currencies; callers filter out currencies with no records.
 // Destination preferences change order only; they never convert or mix money.
 export function paymentCurrencyOrder(trip, config = emptyPaymentBudgets()) {
   const countries = new Set((trip.cities ?? []).map(city => city.countryCode));
@@ -80,4 +80,71 @@ export function paymentCurrencyOrder(trip, config = emptyPaymentBudgets()) {
   if (countries.has('KR') || /한국|대한민국|부산|서울|목포|Korea|Busan|Seoul/i.test(destination)) preferred.push('KRW');
   return [...new Set([...preferred, ...Object.keys(config.cash ?? {}), ...PAYMENT_CURRENCIES])]
     .filter(currency => PAYMENT_CURRENCIES.includes(currency));
+}
+
+export function existingPaymentSources(rows = []) {
+  const byCurrency = new Map(), seen = new Set();
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    const source = row.nativeBudget;
+    if (!source || !PAYMENT_CURRENCIES.includes(source.currency) || !allowedAmount(source.amount, source.currency)) continue;
+    const scale = 10 ** currencyDigits(source.currency);
+    const item = byCurrency.get(source.currency) ?? { currency: source.currency, units: 0, cash: null, card: null, titles: [], issue: false };
+    const units = Math.round(source.amount * scale);
+    if (!Number.isSafeInteger(item.units + units)) { item.issue = true; byCurrency.set(source.currency, item); continue; }
+    item.units += units; item.titles.push(row.title);
+    for (const method of ['cash', 'card']) {
+      if (allowedAmount(source[method], source.currency)) item[method] = (item[method] ?? 0) + source[method];
+    }
+    byCurrency.set(source.currency, item);
+  }
+  return [...byCurrency.values()].map(item => ({ ...item, amount: item.units / 10 ** currencyDigits(item.currency) }));
+}
+
+export function effectivePaymentBudgets(rows, config) {
+  const sources = existingPaymentSources(rows);
+  const saved = validatePaymentBudgets(config) ?? emptyPaymentBudgets();
+  return { version: 1, cash: { ...Object.fromEntries(sources.filter(item => item.cash !== null).map(item => [item.currency, item.cash])), ...saved.cash },
+    card: saved.card ?? sources.find(item => item.currency === 'KRW')?.card ?? null };
+}
+
+export function nativeWallet(expenses, currency, budget, method = null) {
+  const scale = 10 ** currencyDigits(currency), seen = new Set();
+  let units = 0, count = 0, missing = 0;
+  for (const expense of expenses) {
+    const { fields, posting } = expense;
+    if (seen.has(expense.id) || fields.통화 !== currency || (method && fields.결제수단 !== method) ||
+        posting?.status !== '결제완료' || !['지출', '환불'].includes(posting.type)) continue;
+    seen.add(expense.id);
+    const amount = Number.isFinite(fields['현지 금액']) ? fields['현지 금액'] : currency === 'KRW' ? fields['원화 확정액'] : null;
+    if (!Number.isFinite(amount)) { missing++; continue; }
+    const delta = Math.round(Math.abs(amount) * scale) * (amount < 0 || posting.type === '환불' ? -1 : 1);
+    if (!Number.isSafeInteger(delta) || !Number.isSafeInteger(units + delta)) { missing++; continue; }
+    units += delta; count++;
+  }
+  return { currency, budget, spent: units / scale, count, missing, incomplete: missing > 0,
+    remaining: budget === null || missing ? null : (Math.round(budget * scale) - units) / scale };
+}
+
+export function visibleCurrencyBudgets(trip, expenses, rows, saved) {
+  const sources = existingPaymentSources(rows), config = effectivePaymentBudgets(rows, saved);
+  const active = new Set([...sources.map(item => item.currency), ...Object.keys(config.cash), ...(config.card !== null ? ['KRW'] : []),
+    ...expenses.map(item => item.fields.통화).filter(currency => PAYMENT_CURRENCIES.includes(currency))]);
+  const totals = calculatePaymentBudgets(expenses, config);
+  return paymentCurrencyOrder(trip, config).filter(currency => active.has(currency)).map(currency => {
+    const source = sources.find(item => item.currency === currency);
+    const configured = Object.hasOwn(config.cash, currency) || (currency === 'KRW' && config.card !== null);
+    const budget = source ? source.amount : configured ? (config.cash[currency] ?? 0) + (currency === 'KRW' ? config.card ?? 0 : 0) : null;
+    const result = nativeWallet(expenses, currency, budget, !source && configured && (currency !== 'KRW' || config.card === null) ? '현금' : null);
+    if (!source && currency === 'KRW' && config.card !== null) {
+      const cash = totals.cash.find(item => item.currency === 'KRW');
+      result.spent = totals.card.spent + (cash?.spent ?? 0);
+      result.incomplete = totals.card.incomplete || Boolean(cash?.incomplete);
+      result.remaining = result.incomplete ? null : budget - result.spent;
+      result.converted = true;
+    }
+    return { ...result, source, origin: source ? '기존 예산 DB' : configured ? currency === 'KRW' && config.card !== null ? '현금·카드 설정' : '현금 설정' : '지출 내역',
+      remaining: source?.issue ? null : result.remaining };
+  });
 }

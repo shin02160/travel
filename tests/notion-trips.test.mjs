@@ -1001,3 +1001,23 @@ test('payment budgets remain private and writable only with the matching trip PI
   assert.equal(listing.statusCode, 200);
   assert.ok(!JSON.stringify(listing.body).includes('paymentBudget'));
 });
+
+test('protected trip reads expose native legacy budgets without raw notes or source writes', async () => {
+  const memo = '트래블로그 충전·출금만 기준: 현금 500 MOP, 외화잔액 112 MOP, 합계 612 MOP. private memo';
+  const budget = row('budgets', { 예산항목: title('트래블로그 예산 612 MOP'), 여행: relation(tripId),
+    '예산 KRW': number(99976), 메모: { type: 'rich_text', rich_text: [{ plain_text: memo }] } });
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url, method: init.method });
+    assert.notEqual(init.method, 'PATCH');
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+    if (url.endsWith(`/data_sources/${sources.budgets}/query`)) return list([budget]);
+    return list([]);
+  };
+  assert.equal((await request(path, () => assert.fail('no source read without authentication'))).statusCode, 401);
+  const result = await read(path, fetcher);
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.sections.budgets[0].nativeBudget, { currency: 'MOP', amount: 612, cash: 500, card: 112, source: '예산항목' });
+  assert.equal(JSON.stringify(result.body).includes('private memo'), false);
+  assert.equal(calls.filter(call => call.method === 'POST').every(call => call.url.endsWith('/query')), true);
+});

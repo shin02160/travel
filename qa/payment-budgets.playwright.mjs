@@ -48,8 +48,7 @@ try {
     const wallet = title => page.getByRole(title.startsWith('현금 ') ? 'row' : 'article', { name: title, exact: true });
     const remaining = title => wallet(title).locator('td').nth(2);
     assert.ok((await wallet('현금 CNY').innerText()).includes('미설정'));
-    assert.deepEqual(await page.locator('.payment-currency-table tbody tr th strong').allTextContents(), ['CNY', 'MOP', 'HKD', 'KRW', 'JPY', 'USD']);
-    assert.ok((await wallet('현금 CNY').boundingBox()).y < 850);
+    assert.deepEqual(await page.locator('.payment-cash-budgets tbody tr th strong').allTextContents(), ['CNY', 'MOP']);
     assert.equal(await page.locator('.payment-krw-summary').getAttribute('open'), null);
     await page.getByRole('button', { name: '결제 예산 설정', exact: true }).click();
     await page.getByRole('spinbutton', { name: '현금 CNY 예산', exact: true }).fill('1000');
@@ -87,9 +86,8 @@ try {
     await page.getByRole('button', { name: '취소', exact: true }).click();
     await page.goto(`${base}/#trip=${otherId}&tab=budgets`);
     await page.getByRole('button', { name: '결제 예산 설정', exact: true }).waitFor();
-    assert.ok((await wallet('카드 · 원화').innerText()).includes('미설정'));
-    assert.equal(await page.locator('.payment-currency-table tbody tr').count(), 6);
-    assert.equal((await remaining('현금 CNY').innerText()).trim(), '미설정');
+    assert.equal(await page.locator('.payment-currency-table tbody tr').count(), 0);
+    await page.getByText('등록된 예산·지출이 없습니다. 예산을 설정하면 해당 통화가 표시됩니다.', { exact: true }).waitFor();
     assert.deepEqual(errors, []);
     console.log(`PASS ${width}px: setting/save, currency balances, card KRW, refunds, refresh, overspend, missing rate, conflict, trip isolation`);
     await page.close();
