@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
-import { calculatePaymentBudgets, currencyDigits, emptyPaymentBudgets, PAYMENT_CURRENCIES, validatePaymentBudgets } from '../paymentBudgets.js';
+import { calculatePaymentBudgets, currencyDigits, emptyPaymentBudgets, PAYMENT_CURRENCIES, paymentCurrencyOrder, validatePaymentBudgets } from '../paymentBudgets.js';
 import './PaymentBudgets.css';
 
-const money = (amount, currency) => amount === null ? '미정' : `${amount.toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: currencyDigits(currency) })} ${currency}`;
+const money = (amount, currency, withCode = true) => amount === null ? '미정' : `${amount.toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: currencyDigits(currency) })}${withCode ? ` ${currency}` : ''}`;
+const CURRENCY_NAMES = { KRW: '원화', CNY: '위안', MOP: '파타카', HKD: '홍콩달러', JPY: '엔화', USD: '달러' };
 const errors = {
   invalid_payment_budget_change: '예산은 0 이상의 금액으로 입력해 주세요. 원화·엔화는 정수만 입력할 수 있습니다.',
   payment_budget_conflict: '다른 곳에서 예산이 변경되었습니다. 새로고침 후 다시 설정해 주세요.',
@@ -37,6 +38,7 @@ export default function PaymentBudgets({ data, onSaved, onPinRequired, onSavingC
   const trip = data.trip;
   const config = trip.paymentBudgets ?? emptyPaymentBudgets();
   const totals = calculatePaymentBudgets(data.sections.expenses, config);
+  const cash = paymentCurrencyOrder(trip, config).map(currency => totals.cash.find(item => item.currency === currency) ?? { currency, budget: null, spent: 0, count: 0, missing: 0, remaining: null });
   const editable = trip.paymentBudgetEditable && trip.paymentBudgetVersion && !trip.paymentBudgetIssue;
   const startEdit = () => {
     setDraft({ cash: Object.fromEntries(PAYMENT_CURRENCIES.map(currency => [currency, config.cash[currency]?.toString() ?? ''])),
@@ -66,7 +68,7 @@ export default function PaymentBudgets({ data, onSaved, onPinRequired, onSavingC
     finally { setBusy(false); onSavingChange?.(false); }
   };
   return <section className="payment-budgets" aria-label="결제수단별 예산">
-    <header className="payment-budget-heading"><div><h2>현금·카드 예산</h2><p>이 여행의 결제완료 지출에서 사용액과 잔액을 자동 계산합니다.</p></div>
+    <header className="payment-budget-heading"><div><h2>통화별 현금·카드 예산</h2><p>이 여행의 결제완료 지출에서 사용액과 잔액을 자동 계산합니다.</p></div>
       {!draft && <button type="button" className="travel-secondary" disabled={!editable} onClick={startEdit}>결제 예산 설정</button>}
     </header>
     <p className="payment-budget-note">현금은 통화별 현지 금액, 카드는 원화 기준입니다. 설정 예산은 유지하며 환불은 잔액에 복원합니다. 아래 항목별 예산과 중복 합산하지 않습니다.</p>
@@ -83,8 +85,17 @@ export default function PaymentBudgets({ data, onSaved, onPinRequired, onSavingC
     {error && <p role="alert" className="travel-error-text">{error}</p>}
     {message && <p role="status">{message}</p>}
     <h3 className="payment-budget-subheading">현금 · 통화별</h3>
-    {totals.cash.length ? <div className="payment-wallets">{totals.cash.map(item => <Wallet key={item.currency} title={`현금 ${item.currency}`} item={item} />)}</div>
-      : <p className="payment-budget-note">현금 예산을 설정하거나 현금 지출을 등록하면 통화별 잔액을 표시합니다.</p>}
+    <table className="payment-currency-table">
+      <caption>금액은 각 행의 통화 기준입니다. 미설정 예산은 0으로 간주하지 않습니다.</caption>
+      <thead><tr><th scope="col">통화</th><th scope="col">설정 예산</th><th scope="col">사용액</th><th scope="col">잔액</th></tr></thead>
+      <tbody>{cash.map(item => <tr key={item.currency} aria-label={`현금 ${item.currency}`}>
+        <th scope="row"><strong>{item.currency}</strong><small>{CURRENCY_NAMES[item.currency]}</small></th>
+        <td>{item.budget === null ? '미설정' : money(item.budget, item.currency, false)}</td>
+        <td>{money(item.spent, item.currency, false)}<small>{item.count}건</small></td>
+        <td className={item.remaining < 0 ? 'travel-error-text' : undefined}>{item.budget === null ? '미설정' : money(item.remaining, item.currency, false)}
+          {item.remaining < 0 && <small>예산 초과</small>}{item.missing > 0 && <small>금액 미확인 {item.missing}건</small>}</td>
+      </tr>)}</tbody>
+    </table>
     {totals.missingCurrency > 0 && <p className="payment-budget-note">통화 미입력·미지원 현금 {totals.missingCurrency}건은 집계에서 제외했습니다. 통화를 확인하면 잔액을 계산할 수 있습니다.</p>}
     <Wallet title="카드 · 원화" item={totals.card} />
     {totals.otherMethods.length > 0 && <p className="payment-budget-note">현금·카드 집계 제외: {totals.otherMethods.map(item => `${item.method} ${item.count}건`).join(' · ')}. 실제 결제수단을 확인해 주세요.</p>}
