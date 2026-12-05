@@ -67,7 +67,7 @@ test('time comparisons and explicit route order work after localization; untimed
   assert.deepEqual(day.events.map(e => e.time), ['14:00', '15:15', '15:45']);
   assert.equal(day.next.time, '15:15');
   const planned = rows.map((row, i) => ({ ...row, routeOrder: (i + 1) * 10 }));
-  assert.deepEqual(planDay(planned, '2026-12-05', zone, 0).events.map(e => e.row.id), ['late', 'early', 'middle']);
+  assert.deepEqual(planDay(planned, '2026-12-05', zone, 0).events.map(e => e.row.id), ['early', 'middle', 'late']);
   const untimed = event('하이터치 종료 미정', '2026-12-05');
   assert.equal(scheduleTiming(untimed, zone).time, undefined);
   assert.equal(scheduleTiming(untimed, zone).stamp, null);

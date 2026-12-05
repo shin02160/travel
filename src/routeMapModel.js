@@ -1,4 +1,4 @@
-import { datePart, orderScheduleDay, scheduleTiming, shiftDate } from './todaySchedule.js';
+import { datePart, scheduleTiming, shiftDate } from './todaySchedule.js';
 import { placeMatches, sameFacility, scheduleKind, transferEndpoints, validRouteOrder } from './scheduleIdentity.js';
 
 export const ROUTE_COLORS = [
@@ -35,6 +35,58 @@ export function initialRouteDate({ dates, validPeriod }, { start, end, today }) 
   return validPeriod ? start : dates[0] ?? null;
 }
 
+// Map routing keeps the explicit planned chain independently of the timeline.
+function compareRouteEvents(a, b) {
+  const order = event => event.allDay ? 0 : event.time ? 1 : 2;
+  return order(a) - order(b) || (a.stamp ?? Infinity) - (b.stamp ?? Infinity) ||
+    (a.time ?? '').localeCompare(b.time ?? '') || a.row.id.localeCompare(b.row.id);
+}
+
+// UUIDs stabilize presentation only. They never establish an uncertain visit order.
+export function orderRouteDay(events) {
+  const candidates = events.filter(event => event.row.fields.진행상태 !== '취소' && scheduleKind(event.row) === 'visit');
+  const orders = candidates.map(event => validRouteOrder(event.row.routeOrder));
+  const supplied = orders.filter(value => value !== null);
+  const duplicate = new Set(supplied).size !== supplied.length;
+  // Explicit order is authoritative even when another visit has no order/time.
+  // Unplaceable visits remain visible after the ordered chain, without vetoing it.
+  const plan = supplied.length > 0;
+  const explicit = candidates.filter(event => validRouteOrder(event.row.routeOrder) !== null)
+    .toSorted((a, b) => a.row.routeOrder - b.row.routeOrder || compareRouteEvents(a, b));
+  const certainty = new Map();
+  for (const event of candidates) {
+    const order = validRouteOrder(event.row.routeOrder);
+    certainty.set(event, plan ? order !== null && orders.filter(value => value === order).length === 1
+      : event.stamp !== null && !event.allDay);
+  }
+  const sortedCandidates = plan ? [...explicit] : candidates.toSorted(compareRouteEvents);
+  const unplaced = new Set();
+  if (plan) {
+    for (const event of candidates.filter(event => validRouteOrder(event.row.routeOrder) === null).toSorted(compareRouteEvents)) {
+      // A clock can locate an unordered visit only against a complete, monotonic
+      // set of timed anchors. Otherwise its relationship to the plan is unknown.
+      const anchorsTimed = explicit.every(anchor => anchor.stamp !== null);
+      const monotonic = explicit.every((anchor, i) => !i || anchor.stamp > explicit[i - 1].stamp);
+      const tied = explicit.some(anchor => anchor.stamp === event.stamp);
+      if (event.stamp !== null && anchorsTimed && monotonic && !tied) {
+        const index = sortedCandidates.findIndex(other => other.stamp > event.stamp);
+        sortedCandidates.splice(index < 0 ? sortedCandidates.length : index, 0, event);
+        certainty.set(event, true);
+      } else { sortedCandidates.push(event); unplaced.add(event); }
+    }
+  }
+  const known = candidates.filter(event => event.stamp !== null && validRouteOrder(event.row.routeOrder) !== null)
+    .toSorted((a, b) => a.row.routeOrder - b.row.routeOrder);
+  const conflict = known.some((event, i) => i > 0 && event.stamp < known[i - 1].stamp);
+  const unresolved = candidates.some(event => event.issue);
+  const unordered = candidates.some(event => !certainty.get(event));
+  const warnings = [duplicate && '동선 순서 중복', conflict && '동선 순서·시각 충돌',
+    unordered && '시간 미정·동선 순서 미확정', unresolved && '일정 시각·기간 확인 필요'].filter(Boolean);
+  const rest = events.filter(event => !candidates.includes(event)).toSorted(compareRouteEvents);
+  return { events: plan ? [...sortedCandidates, ...rest] : events.toSorted(compareRouteEvents),
+    candidates: sortedCandidates, plan, warnings, certainty, unplaced };
+}
+
 export function buildRouteModel(scheduleRows, { date = 'all', zone, start, end } = {}) {
   const calendar = routeDates(scheduleRows, start, end, zone);
   const days = new Map();
@@ -46,7 +98,7 @@ export function buildRouteModel(scheduleRows, { date = 'all', zone, start, end }
   }
   const visitGroups = [], rows = [], segments = [], transfers = [], warnings = [], omittedSegments = [];
   for (const [day, events] of [...days].sort(([a], [b]) => (a ?? '9999').localeCompare(b ?? '9999'))) {
-    const ordered = orderScheduleDay(events);
+    const ordered = orderRouteDay(events);
     warnings.push(...ordered.warnings.map(message => ({ date: day, message })));
     const color = ROUTE_COLORS[Math.max(0, calendar.dates.indexOf(day)) % ROUTE_COLORS.length];
     const excluded = events.filter(event => ['transfer', 'private'].includes(scheduleKind(event.row)) && event.row.fields.진행상태 !== '취소');

@@ -1,6 +1,6 @@
 import { dateInZone, datePart, eventStamp, scheduleTiming, tripCalendar } from './todaySchedule.js';
 import { validZone } from './destinationCities.js';
-import { buildRouteModel } from './routeMapModel.js';
+import { buildScheduleTimeline } from './scheduleTimelineModel.js';
 
 const ENDED = new Set(['완료', '취소']);
 const CONFIRMED = new Set(['확정', '완료']);
@@ -58,10 +58,12 @@ export function preparationItems(data, now) {
 
 export function dayBriefing(data, day, now) {
   const { zone, today } = tripCalendar(data.trip, now);
-  const route = buildRouteModel(data.sections.schedule ?? [], { date: day, zone });
+  const timeline = buildScheduleTimeline(data.sections.schedule ?? [], { date: day, zone });
+  const route = timeline.route;
   const active = route.rows.filter(item => !item.cancelled && ['visit', 'transfer'].includes(item.kind));
   const timed = active.filter(item => item.stamp !== null).toSorted((a, b) => a.stamp - b.stamp || a.id.localeCompare(b.id));
-  const visits = route.visitGroups.filter(group => group.activities.some(row => !ENDED.has(row.fields.진행상태)));
+  const visits = timeline.days.flatMap(section => section.entries.filter(entry => entry.type === 'visit').map(entry => entry.group))
+    .filter(group => group.activities.some(row => !ENDED.has(row.fields.진행상태)));
   const next = day === today ? visits.find(group => group.events.some(event => event.stamp !== null && event.stamp >= now &&
     !ENDED.has(event.row.fields.진행상태) && event.row.fields.진행상태 !== '진행중')) ?? null : visits[0] ?? null;
   const transfer = day === today ? timed.find(item => item.kind === 'transfer' && !ENDED.has(item.row.fields.진행상태) &&

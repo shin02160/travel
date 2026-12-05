@@ -16,7 +16,7 @@ function Activity({ event, grouped }) {
 
 function Visit({ group, bookings, now, zone }) {
   const statuses = [...new Set(group.activities.map(row => row.fields.진행상태).filter(Boolean))];
-  return <li className="schedule-stop" data-group-id={group.id} data-visit-number={group.number}>
+  return <li className="schedule-stop" data-group-id={group.id} data-visit-number={group.number} data-route-group-id={group.routeGroupId}>
     <span className="schedule-stop-icon" aria-hidden="true">{group.number ?? <Icon name={ICONS[group.row.fields.구분] ?? 'calendar'} size={16} />}</span>
     <details className="schedule-stop-card">
       <summary aria-label={`${group.row.title} 상세 정보`}>
@@ -56,9 +56,9 @@ function Connection({ entry, bookings, zone }) {
 export default function ScheduleTimeline({ rows, zone, bookings = [], now, date = 'all', query = '', heading = true }) {
   const { days } = buildScheduleTimeline(rows, { zone, date }, query);
   if (!days.length) return <p className="travel-empty">{query.trim() ? '조건에 맞는 항목이 없습니다.' : '등록된 일정이 없습니다.'}</p>;
-  return <div className="schedule-timeline">{days.map(day => <section className="schedule-timeline-day" key={day.date ?? 'undated'} aria-label={day.date ?? '날짜 미정'}>
+  return <div className="schedule-timeline">{days.map(day => <section className="schedule-timeline-day" key={day.key} aria-label={day.date ?? '날짜 미정'}>
     {heading && <h3 className="schedule-day-heading"><Icon name="calendar" size={17} />{day.date ?? '날짜 미정'}</h3>}
-    {day.planned && <p className="schedule-order-note">계획 순서 · 시각을 추정하지 않습니다.</p>}
+    <p className="schedule-order-note">시작 시각순 · 방문 번호는 지도 동선 기준입니다.{day.planned && ' 시간 미정 일정은 동선 순서를 참고합니다.'}</p>
     {day.warnings.map(warning => <p key={warning.message} className="schedule-order-note">{warning.message}</p>)}
     <ol className="schedule-stop-list">
       {day.entries.map(entry => entry.type === 'visit' ? <Visit key={entry.id} group={entry.group} bookings={bookings} now={now} zone={zone} />
