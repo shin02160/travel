@@ -51,7 +51,7 @@ test('preserves all-day and untimed ordering and chooses the next eligible timed
   ];
   const result = planDay(rows, '2026-12-05', 'Asia/Macau', stamp('2026-12-05T01:50:00Z'));
   assert.deepEqual(result.events.map(e => e.row.id), [
-    'all-day', 'past', 'next', 'completed', 'cancelled', 'ongoing', 'later', 'untimed-first', 'untimed-second',
+    'past', 'next', 'completed', 'cancelled', 'ongoing', 'later', 'all-day', 'untimed-first', 'untimed-second',
   ]);
   assert.equal(result.next.row.id, 'next');
   assert.equal(result.events.find(e => e.row.id === 'past').passed, true);

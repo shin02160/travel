@@ -210,7 +210,7 @@ function Overview({ data, onSelectTab, now, onOpenRecord, lastRead, gallery, onP
       {['planned', 'active'].includes(stage) && <PreparationBoard data={data} now={now} onOpen={onOpenRecord} />}
       <section className="travel-overview-section" aria-label="여정 한눈에 보기">
         <div className="journey-section-heading"><h2>{stage === 'completed' ? '등록된 여정 다시 보기' : '여정 한눈에 보기'}</h2><button className="travel-link-button" onClick={() => onSelectTab('schedule')}>전체 일정 <Mark name="arrowRight" /></button></div>
-        {timeline.days.length ? <ol className="journey-day-preview">{timeline.days.slice(0, 4).map(day => <li key={day.date}>
+        {timeline.days.length ? <ol className="journey-day-preview">{timeline.days.slice(0, 4).map(day => <li key={day.key}>
           <span className="journey-dates">{day.date || '날짜 미정'}</span>
           <ul>{day.entries.filter(entry => entry.type === 'visit').slice(0, 2).map(entry => <li key={entry.id}><span>{groupClock(entry.group)}</span><strong>{entry.group.row.title}</strong></li>)}</ul>
           {day.entries.filter(entry => entry.type === 'visit').length > 2 && <button type="button" className="travel-link-button" onClick={() => onSelectTab('schedule')}>나머지 {day.entries.filter(entry => entry.type === 'visit').length - 2}곳 보기</button>}

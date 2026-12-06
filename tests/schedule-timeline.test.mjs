@@ -8,7 +8,7 @@ const row = (id, title, time, activity = id) => ({ id, title, activity, fields: 
   일시: time ? `${day}T${time}` : day, 장소: title, 진행상태: '예정', 구분: '관광',
 }, coordinates: { lat: 51.5, lng: -.1 }, note: `memo:${id}`, bookingIds: ['booking'] });
 
-test('timeline visits use exactly the map groups/order and transfers are compact connections', () => {
+test('chronological adjacent visits retain map identity and transfers are compact connections', () => {
   const rows = [row('a', '시설 A', '09:00'), row('a2', '시설 A', '09:30'),
     row('t', '시설 A → 시설 B', '09:45'), row('b', '시설 B', '10:00'), row('a3', '시설 A', '11:00')];
   const result = buildScheduleTimeline(rows, { zone });

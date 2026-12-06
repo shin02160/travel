@@ -27,7 +27,7 @@ export function renderOfflineTravel(data, { savedAt = Date.now(), lastRead } = {
     return `<article><h4>${escape(row.title)} · ${row.planKind === 'alternative' ? '대체안' : '후보'}</h4><dl>${line('대체 조건', row.alternativeCondition)}${line('대체 대상', targets)}</dl>${info(row)}</article>`;
   };
   const itinerary = days.map(day => `<section><h2>${escape(day.date ?? '날짜 미정')}</h2>
-    ${day.planned ? '<p>계획 순서 · 시각을 추정하지 않습니다.</p>' : ''}
+    ${day.planned ? '<p>시작 시각순 · 시간 미정 일정은 동선 순서 참고</p>' : ''}
     ${day.entries.map(entry => entry.type === 'visit' ? `<article><h3>${escape(entry.group.number ?? '•')}. ${escape(entry.group.row.title)} <small>${escape(groupClock(entry.group))}</small></h3>${entry.group.activities.map(row => info(row)).join('')}</article>` : record(entry)).join('')}
     ${day.unplaced.length ? `<h3>추가 기록 · 위치 미확정</h3>${day.unplaced.map(record).join('')}` : ''}
     ${day.candidates.length ? `<h3>후보·대체안 · 확정 동선 제외</h3>${day.candidates.map(alternative).join('')}` : ''}
