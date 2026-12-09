@@ -9,9 +9,9 @@ test('completion source remains independent for packing and ordinary tasks', () 
   assert.equal(checklistDone(row('2', { 상태: '완료', '준비 완료': false, 분류: '준비물' })), false);
   assert.equal(checklistDone(row('3', { 상태: '예정', '준비 완료': true, 분류: '준비물' })), true);
 });
-test('default list preserves unclassified and separates candidates and completed', () => {
+test('default list includes candidates, completed and unclassified; management filter is independent', () => {
   const rows = [row('a'), row('b', { '관리 구분': null }), row('c', { '관리 구분': '맛집·카페 후보' }), row('d', { 상태: '완료' })];
-  assert.deepEqual(checklistRows(rows).map(row => row.id), ['a', 'b']);
+  assert.deepEqual(checklistRows(rows).map(row => row.id), ['a', 'b', 'c', 'd']);
   assert.deepEqual(checklistRows(rows, { group: '맛집·카페 후보' }).map(row => row.id), ['c']);
   assert.equal(checklistRows(rows, { group: '전체', state: '전체' }).length, 4);
 });
@@ -62,5 +62,5 @@ test('trip-scoped filter and selection persist, invalid saved values are rejecte
   assert.equal(readTripViewState('a', adapter).checklistSelected, state.checklistSelected);
   assert.equal(readTripViewState('b', adapter).checklistSelected, null);
   state.checklistFilter.state = 'injected'; saveTripViewState('a', state, adapter);
-  assert.equal(readTripViewState('a', adapter).checklistFilter.state, '미완료');
+  assert.equal(readTripViewState('a', adapter).checklistFilter.state, '전체');
 });

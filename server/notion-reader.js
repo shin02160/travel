@@ -129,6 +129,9 @@ function notionReader(token, fetcher, signal) {
             continue;
           }
           const richText = block[block.type]?.rich_text;
+          // Text is projected without external URLs. Make source-only links and
+          // mentions explicit instead of silently presenting a complete body.
+          if (Array.isArray(richText) && richText.some(part => part?.href || part?.text?.link || part?.type === 'mention')) partial = true;
           const value = Array.isArray(richText) ? richText.map(part => part?.plain_text ?? '').join('') : '';
           blocks.push({
             id: block.id,

@@ -384,7 +384,11 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
           row.version = page.last_edited_time ?? null;
           row.editable = Object.fromEntries([['priority', '우선순위', 'select'], ['status', '상태', 'status'], ['packed', '준비 완료', 'checkbox']]
             .map(([key, name, type]) => [key, page.properties[name]?.type === type && typeof page.properties[name]?.id === 'string']));
-          row.parentIds = page.properties['상위 항목']?.relation?.map(link => link.id) ?? [];
+          const parent = page.properties['상위 항목'];
+          row.parentIds = parent?.type === 'relation' && Array.isArray(parent.relation)
+            ? [...new Set(parent.relation.filter(link => ID.test(link?.id)).map(link => link.id))] : [];
+          row.parentRelationUncertain = Boolean(parent && (parent.type !== 'relation' || !Array.isArray(parent.relation) ||
+            parent.has_more !== false || parent.relation.some(link => !ID.test(link?.id))));
           row.hasChildren = Boolean(page.properties['하위 항목']?.relation?.length);
           row.relationIncomplete = ['상위 항목', '하위 항목'].some(name => page.properties[name]?.has_more === true);
           row.bookingIds = page.properties['관련 예약']?.type === 'relation' && page.properties['관련 예약'].has_more === false
@@ -430,6 +434,7 @@ export async function handleTrips(req, res, env = process.env, fetcher = fetch, 
     const checklistIds = new Set(sections.checklist.map(row => row.id));
     for (const row of sections.checklist) {
       row.relationIncomplete ||= row.parentIds.some(id => !checklistIds.has(id));
+      row.parentRelationUncertain ||= row.relationIncomplete;
       row.parentIds = row.parentIds.filter(id => checklistIds.has(id));
     }
 

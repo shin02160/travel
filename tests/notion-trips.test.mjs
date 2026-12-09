@@ -796,6 +796,56 @@ test('item body reads nested Notion checkboxes and paginates without exposing em
   assert.equal(result.body.blocks[0].children[0].text, '셀프 선반에서 수령');
 });
 
+test('CHK-14 body marks source-only links as partial without returning external URLs', async () => {
+  const item = row('checklist', { 여행: relation(tripId) });
+  const result = await read(`${path}?section=checklist&itemId=${item.id}`, async url => {
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json(trip);
+    if (url.endsWith(`/pages/${item.id}`)) return Response.json(item);
+    return list([{ id: randomUUID(), type: 'paragraph', paragraph: { rich_text: [{ plain_text: '출처 자료', href: 'https://example.com/private-reference' }] } }]);
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.partial, true);
+  assert.equal(result.body.blocks[0].text, '출처 자료');
+  assert.ok(!JSON.stringify(result.body).includes('private-reference'));
+});
+
+test('CHK-01 mapping preserves completed-trip candidates and isolates parent IDs across 100+ paginated rows', async () => {
+  const select = name => ({ type: 'select', select: { name } });
+  const make = (name, extra = {}) => row('checklist', { '할 일': title(name), 여행: relation(tripId), '관리 구분': select('맛집·카페 후보'),
+    분류: select('기타'), 우선순위: select('보통'), 메모: { type: 'rich_text', rich_text: [{ plain_text: '원본 메모' }] }, ...extra });
+  const first = Array.from({ length: 100 }, (_, i) => make(`후보 ${i}`));
+  const foreign = randomUUID();
+  const second = [make('친구 추천', { '상위 항목': relation(first[0].id, foreign) }),
+    make('릴스 추천', { '상위 항목': { ...relation(), has_more: true } }), make('미분류', { '관리 구분': select('신규 구분') }),
+    make('다른 여행', { 여행: relation(otherTripId) }), make('다중 여행', { 여행: relation(tripId, otherTripId) }),
+    make('관계 잘림', { 여행: { ...relation(tripId), has_more: true } }), make('관계 해석 불가', { '상위 항목': select('잘못된 타입') })];
+  const result = await read(path, async (url, init) => {
+    assert.notEqual(init?.method, 'PATCH');
+    if (url.endsWith(`/pages/${tripId}`)) return Response.json({ ...trip, properties: { ...trip.properties, 상태: { type: 'status', status: { name: '완료' } } } });
+    if (!url.endsWith(`/${sources.checklist}/query`)) return list([]);
+    const params = JSON.parse(init.body);
+    assert.deepEqual(params.filter, { property: '여행', relation: { contains: tripId } });
+    return params.start_cursor ? list([first[0], ...second]) : list(first, 'next');
+  });
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.headers['Cache-Control'], 'private, no-store');
+  assert.equal(result.body.trip.fields.상태, '완료');
+  const rows = result.body.sections.checklist;
+  assert.equal(rows.length, 104);
+  assert.equal(new Set(rows.map(r => r.id)).size, 104);
+  assert.equal(rows[0].fields['관리 구분'], '맛집·카페 후보');
+  assert.equal(rows[0].fields.메모, '원본 메모');
+  assert.equal(rows[0].fields.우선순위, '보통');
+  assert.deepEqual(rows[0].parentIds, []);
+  assert.equal(rows[0].parentRelationUncertain, false);
+  assert.deepEqual(rows[100].parentIds, [first[0].id]);
+  assert.equal(rows[100].parentRelationUncertain, true);
+  assert.equal(rows[101].parentRelationUncertain, true);
+  assert.equal(rows[102].fields['관리 구분'], '신규 구분');
+  assert.equal(rows[103].parentRelationUncertain, true);
+  assert.ok(!JSON.stringify(result.body).includes(foreign));
+});
+
 test('packing reads only the named direct child page of the unlocked trip', async () => {
   const pageId = randomUUID();
   const endpoint = `${path}?section=packing`;

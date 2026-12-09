@@ -3,13 +3,25 @@ import { validZone } from './destinationCities.js';
 
 export const PRIORITIES = { 높음: '필수', 보통: '중요', 낮음: '선택' };
 export const MANAGEMENT = ['실행 항목', '택배·수령', '맛집·카페 후보', '쇼핑 후보', '관광 후보'];
-export const DEFAULT_CHECKLIST_FILTERS = { query: '', group: '기본', state: '미완료', priority: '', phase: '', category: '', sort: 'priority' };
+export const DEFAULT_CHECKLIST_FILTERS = { query: '', managementCategory: '전체', state: '전체', priority: '', phase: '', category: '', sort: 'priority' };
 export const completionField = row => row.fields.분류 === '준비물' ? 'packed' : 'status';
 export const checklistDone = row => completionField(row) === 'packed' ? row.fields['준비 완료'] === true : row.fields.상태 === '완료';
 export const checklistState = row => checklistDone(row) ? '완료' : completionField(row) === 'packed'
   ? row.fields.상태 === '진행중' ? '진행중' : '예정' : row.fields.상태 || '미지정';
 export const priorityLabel = row => Object.hasOwn(PRIORITIES, row.fields.우선순위) ? PRIORITIES[row.fields.우선순위] : '미지정';
 export const management = row => MANAGEMENT.includes(row.fields['관리 구분']) ? row.fields['관리 구분'] : '미분류';
+export const checklistCandidate = row => MANAGEMENT.slice(2).includes(management(row));
+
+export function normalizeChecklistFilters(saved = {}, rows) {
+  const filter = { ...DEFAULT_CHECKLIST_FILTERS, ...saved };
+  const legacy = saved.managementCategory === undefined;
+  filter.managementCategory = saved.managementCategory ?? (saved.group === '기본' ? '전체' : saved.group) ?? '전체';
+  if (!['전체', ...MANAGEMENT, '미분류'].includes(filter.managementCategory)) filter.managementCategory = '전체';
+  if (legacy && saved.group === '기본' && saved.state === '미완료') filter.state = '전체';
+  if (rows && filter.category && !rows.some(row => row.fields.분류 === filter.category)) filter.category = '';
+  delete filter.group;
+  return filter;
+}
 
 // Only trustworthy, single-parent, acyclic links hide a child from the root list.
 export function checklistHierarchy(rows) {
@@ -18,7 +30,7 @@ export function checklistHierarchy(rows) {
   const warnings = new Set();
   for (const row of rows) {
     const ids = row.parentIds ?? [];
-    if (row.relationIncomplete || ids.length > 1 || ids.some(id => !byId.has(id) || id === row.id)) warnings.add(row.id);
+    if (row.relationIncomplete || row.parentRelationUncertain || ids.length > 1 || ids.some(id => !byId.has(id) || id === row.id)) warnings.add(row.id);
     else if (ids.length === 1) parent.set(row.id, ids[0]);
   }
   for (const row of rows) {
@@ -46,11 +58,10 @@ const compareDeadlines = (a, b, zone) => {
 };
 const priorityRank = row => ['높음', '보통', '낮음'].indexOf(row.fields.우선순위) < 0 ? 3 : ['높음', '보통', '낮음'].indexOf(row.fields.우선순위);
 export function checklistRows(rows, supplied = {}, { zone } = {}) {
-  const filter = { ...DEFAULT_CHECKLIST_FILTERS, ...supplied };
+  const filter = normalizeChecklistFilters(supplied, rows);
   return rows.filter(row => {
     const group = management(row);
-    // Legacy unclassified items remain visible in their own section by default.
-    const groupMatch = filter.group === '전체' || (filter.group === '기본' ? ['실행 항목', '택배·수령', '미분류'].includes(group) : group === filter.group);
+    const groupMatch = filter.managementCategory === '전체' || group === filter.managementCategory;
     return groupMatch && (filter.state === '전체' || (filter.state === '미완료' ? !checklistDone(row) : checklistState(row) === filter.state)) &&
       (!filter.priority || priorityLabel(row) === filter.priority) && (!filter.phase || row.fields.단계 === filter.phase) &&
       (!filter.category || row.fields.분류 === filter.category) &&
@@ -62,7 +73,7 @@ export function checklistRows(rows, supplied = {}, { zone } = {}) {
 export function checklistSummary(rows) {
   const hierarchy = checklistHierarchy(rows);
   const execution = hierarchy.roots.filter(row => !hierarchy.warnings.has(row.id) && ['실행 항목', '택배·수령'].includes(management(row)));
-  const done = execution.filter(checklistDone).length;
+  const done = execution.filter(row => row.fields.상태 === '완료').length;
   return { total: execution.length, done, percent: execution.length ? Math.round(done / execution.length * 100) : null,
-    required: execution.filter(row => !checklistDone(row) && row.fields.우선순위 === '높음').length };
+    required: execution.filter(row => row.fields.상태 !== '완료' && row.fields.우선순위 === '높음').length };
 }

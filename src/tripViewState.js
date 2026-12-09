@@ -1,6 +1,6 @@
 import { datePart } from './todaySchedule.js';
 import { validGroupHistory } from './journeyNavigation.js';
-import { DEFAULT_CHECKLIST_FILTERS, MANAGEMENT, PRIORITIES } from './checklistModel.js';
+import { DEFAULT_CHECKLIST_FILTERS, MANAGEMENT, PRIORITIES, normalizeChecklistFilters } from './checklistModel.js';
 import { SHOPPING_FILTER, SHOPPING_CATEGORIES, SHOPPING_TYPES } from './shoppingModel.js';
 
 const TABS = ['overview', 'today', 'schedule', 'bookings', 'budgets', 'expenses', 'receipts', 'checklist', 'packing', 'shopping'];
@@ -37,8 +37,10 @@ export function readTripViewState(tripId, storage) {
     shoppingSelected: typeof saved?.shoppingSelected === 'string' && ITEM_KEY.test(`shopping:${saved.shoppingSelected}`) ? saved.shoppingSelected : null,
     shoppingCollapsed: Array.isArray(saved?.shoppingCollapsed) ? [...new Set(saved.shoppingCollapsed.filter(value => [...SHOPPING_CATEGORIES, '미분류'].includes(value)))] : null,
     checklistFilter: Object.fromEntries(Object.entries(DEFAULT_CHECKLIST_FILTERS).map(([key, fallback]) => {
-      const value = saved?.checklistFilter?.[key];
-      const options = { group: ['기본', '전체', ...MANAGEMENT, '미분류'], state: ['미완료', '전체', '예정', '진행중', '완료'],
+      const legacy = saved?.filters?.checklist;
+      const migrated = normalizeChecklistFilters(saved?.checklistFilter ?? { query: legacy?.query ?? '', category: legacy?.category ?? '' });
+      const value = migrated[key];
+      const options = { managementCategory: ['전체', ...MANAGEMENT, '미분류'], state: ['미완료', '전체', '예정', '진행중', '완료'],
         priority: ['', '필수', '중요', '선택', '미지정'], sort: ['priority', 'deadline'] };
       return [key, typeof value === 'string' && value.length <= 500 && (!options[key] || options[key].includes(value)) ? value : fallback];
     })),

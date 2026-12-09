@@ -1,4 +1,17 @@
 .journey-shell .smart-checklist { min-width: 0; }
+.journey-shell .smart-preparation .smart-preparation-scope { font-size: 12px; margin: 10px 0 0; }
+.journey-shell .smart-management { margin-bottom: 14px; }
+.journey-shell .smart-checklist-search { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.journey-shell .smart-checklist-search label { display: grid; gap: 6px; flex: 1 1 160px; min-width: 0; font-size: 13px; }
+.journey-shell .smart-checklist-search input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--surface, #fff); color: var(--text-primary, #26362e); }
+.journey-shell .smart-checklist-search button { border: 1px solid var(--border); border-radius: 8px; background: var(--surface, #fff); color: var(--primary); padding: 8px 12px; font-size: 13px; }
+.journey-shell .smart-checklist button.smart-candidate-title { width: 100%; display: block; text-align: left; padding: 14px; border: 0; border-radius: 10px; background: transparent; color: var(--text-primary, #26362e); overflow-wrap: anywhere; word-break: keep-all; }
+.journey-shell .smart-candidate-title strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.journey-shell .smart-candidate-title .smart-checklist-note { display: block; margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.journey-shell .smart-candidate-action { display: block; margin-top: 10px; color: var(--primary); font-size: 13px; }
+.journey-shell .smart-candidate-title[aria-expanded=true] { background: var(--primary-soft); }
+.journey-shell .smart-checklist button:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.journey-shell .smart-candidates .smart-checklist-row-top { flex-wrap: wrap; }
 .journey-shell .smart-preparation { padding: 14px 16px; border-radius: 12px; background: var(--primary-soft, #e2ebe5); color: var(--primary, #2e6754); margin: 0 0 18px; }
 .journey-shell .smart-preparation > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
 .journey-shell .smart-preparation > div:first-child { font-size: 15px; margin-bottom: 8px; }
@@ -68,6 +81,8 @@
   .smart-checklist-filters { margin: auto 0 0; width: 100%; max-height: calc(100dvh - 24px); border-radius: 16px 16px 0 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 }
 @media (min-width: 1280px) {
+  .journey-shell .smart-checklist-workspace[data-candidates-only=true] { grid-template-columns: minmax(0, 1fr); }
+  .journey-shell .smart-candidates .smart-checklist-detail { max-width: 75ch; }
   .journey-shell .smart-checklist-workspace { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: 24px; align-items: start; }
   .journey-shell .smart-checklist-workspace aside { position: sticky; top: 20px; min-width: 0; border: 1px solid #e0e4dc; border-radius: 12px; background: #fff; }
   .journey-shell .smart-checklist-workspace aside .smart-checklist-detail { border-top: 0; }

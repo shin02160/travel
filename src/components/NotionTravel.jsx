@@ -255,7 +255,7 @@ function ItemBlocks({ blocks }) {
   );
 }
 
-function RecordDetails({ tripId, itemId, section, row, tripZone }) {
+function RecordDetails({ tripId, itemId, section, row, tripZone, candidate = false }) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
 
@@ -277,6 +277,7 @@ function RecordDetails({ tripId, itemId, section, row, tripZone }) {
   if (result.error) return (
     <>
       <p className="travel-error-text" role="alert">{result.error}</p>
+      {candidate && <a href={`https://www.notion.so/${itemId.replaceAll('-', '')}`} target="_blank" rel="noopener noreferrer">추천 원본에서 확인</a>}
       <button type="button" onClick={() => {
         setResult(null);
         setAttempt(value => value + 1);
@@ -285,7 +286,7 @@ function RecordDetails({ tripId, itemId, section, row, tripZone }) {
   );
 
   const { fields = {}, blocks, partial, sourceId = itemId } = result.data;
-  const procedure = section === 'checklist' ? checklistProcedureProgress(blocks) : null;
+  const procedure = section === 'checklist' && !candidate ? checklistProcedureProgress(blocks) : null;
   if (section === 'bookings') {
     return (
       <>
@@ -415,7 +416,7 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
     setView(previous => ({ ...previous,
       filters: { ...previous.filters, [nextTab]: { query: row.title, category: null } },
       opened: [...new Set([...previous.opened, `${row.sourceSection ?? nextTab}:${row.id}`])],
-      ...(nextTab === 'checklist' && { checklistSelected: row.id, checklistFilter: { ...previous.checklistFilter, query: row.title, group: '전체', state: '전체' } }),
+      ...(nextTab === 'checklist' && { checklistSelected: row.id, checklistFilter: { ...previous.checklistFilter, query: row.title, managementCategory: '전체', state: '전체' } }),
       ...(nextTab === 'shopping' && { shoppingSelected: row.id, shoppingFilter: { ...previous.shoppingFilter, query: row.title, category: '', status: '전체' }, shoppingCollapsed: [] }),
     }));
     selectTab(nextTab);
@@ -448,7 +449,8 @@ function TripDetail({ data, tab, selectedDate, onSelectTab, onDateChange, onPinR
           now={now} zone={tripCalendar(data.trip, now).zone}
           onFilter={change => setView(previous => ({ ...previous, checklistFilter: { ...previous.checklistFilter, ...change } }))}
           selectedId={view.checklistSelected} onSelect={id => setView(previous => ({ ...previous, checklistSelected: id }))}
-          onSavingChange={onSavingChange} onDataRefresh={onDataRefresh} renderBody={row => <RecordDetails key={`${row.id}:${row.version}`} tripId={data.trip.id} itemId={row.id} section="checklist" />} />}
+          opened={opened} onToggle={toggleItem}
+          onSavingChange={onSavingChange} onDataRefresh={onDataRefresh} renderBody={(row, candidate) => <RecordDetails key={`${row.id}:${row.version}`} tripId={data.trip.id} itemId={row.id} section="checklist" candidate={candidate} />} />}
         {tab === 'shopping' && <ShoppingChecklist trip={data.trip} rows={data.sections.shopping} filter={view.shoppingFilter}
           onFilter={change => setView(previous => ({ ...previous, shoppingFilter: { ...previous.shoppingFilter, ...change } }))}
           selectedId={view.shoppingSelected} onSelect={id => setView(previous => ({ ...previous, shoppingSelected: id }))}
