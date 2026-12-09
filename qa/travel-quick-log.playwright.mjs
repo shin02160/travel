@@ -86,9 +86,18 @@ async page => {
   await page.waitForTimeout(200);
   await root.getByLabel('실결제 금액', { exact: true }).fill('244');
   await root.getByLabel('실결제 금액 확인 상태', { exact: true }).selectOption('confirmed');
+  await root.getByLabel('거래 구분', { exact: true }).selectOption('payment');
+  await root.getByLabel('통화', { exact: true }).fill('CNY');
+  await root.getByLabel('통화 확인 상태', { exact: true }).selectOption('confirmed');
+  await root.getByLabel('거래 식별 근거', { exact: true }).fill('synthetic-browser-payment');
+  await root.getByLabel('거래 식별 근거 확인 상태', { exact: true }).selectOption('confirmed');
   await root.getByRole('button', { name: '필드 확인 내용 저장' }).click();
   await page.waitForTimeout(200);
   check(await root.getByLabel('실결제 금액', { exact: true }).inputValue() === '244', 'TQL020 manual field confirmation retains value and provenance');
+  await root.locator('.quick-financial-review summary').click();
+  check((await root.locator('.quick-financial-review').innerText()).includes('244.00'), 'TQL022 financial review shows confirmed payment without changing expenses');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await root.locator('.quick-financial-review').screenshot({ path: 'D:/Shin/Travel/docs/qa/quick-log/finance-review-390.png' });
   await root.getByRole('button', { name: '보류', exact: true }).click();
   await root.getByRole('button', { name: '목록으로 돌아가기' }).click();
   await root.locator('.quick-log-filters').getByRole('button', { name: /^보류/ }).click();

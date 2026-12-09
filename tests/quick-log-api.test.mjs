@@ -21,6 +21,26 @@ function harness(t, store = sqliteLogStore()) {
   return { store, call, login: async () => (await call('session', { method: 'POST', body: { password } })).headers['Set-Cookie']?.split(';')[0] };
 }
 const payload = () => newCapture({ type: 'arrival', tripId: trip, rawText: '합성 원문' }, new Date('2026-12-09T02:00:00Z'), 'Asia/Shanghai');
+test('TQL-022/030/042: financial dry run validates original ownership/trip and never creates external operations', async t => {
+  const h = harness(t), cookie = await h.login();
+  const evidence = value => ({ value, confidenceStatus: 'confirmed', evidenceType: 'user' });
+  const paid = h.store.create(owner, { ...payload(), type: 'receipt' }).row;
+  h.store.patch(owner, paid.captureId, 1, { fieldEvidence: Object.fromEntries(Object.entries({ financialKind: 'payment', amount: '100', currency: 'CNY', transactionId: 'paid' }).map(([k, v]) => [k, evidence(v)])) });
+  const refund = h.store.create(owner, { ...payload(), type: 'receipt' }).row;
+  const endpoint = `captures/${refund.captureId}`;
+  const fields = { financialKind: evidence('refund'), amount: evidence('20'), currency: evidence('CNY'), transactionId: evidence('refund'), originalCaptureId: evidence(paid.captureId) };
+  for (const parent of [h.store.create(owner, { ...payload(), tripId: otherTrip }).row, h.store.create(randomUUID(), payload()).row, refund]) {
+    const response = await h.call(endpoint, { cookie, method: 'PATCH', body: { revision: 1, fieldEvidence: { ...fields, originalCaptureId: evidence(parent.captureId) } } });
+    assert.equal(response.statusCode, 403);
+  }
+  assert.equal((await h.call(endpoint, { cookie, method: 'PATCH', body: { revision: 1, fieldEvidence: { financialKind: evidence('arbitrary') } } })).statusCode, 400);
+  const saved = await h.call(endpoint, { cookie, method: 'PATCH', body: { revision: 1, fieldEvidence: fields } });
+  assert.equal(saved.statusCode, 200);
+  const result = await h.call(`${endpoint}/approve`, { cookie, method: 'POST', body: { revision: saved.data.revision, dryRun: true, targets: ['expense'] } });
+  assert.equal(result.data.plans[0].projection.contributionMinor, -2000);
+  assert.equal(result.data.financial.totals[0].netMinor, 8000);
+  assert.equal(result.data.applied, false); assert.equal(h.store.list('operation', owner).length, 0);
+});
 test('TQL-041/044/050: flags fail closed, PIN/admin cookies cannot write; owner origin/media/expiry protected', async t => {
   const h = harness(t), row = payload();
   assert.equal((await h.call('session', { config: {} })).statusCode, 503);

@@ -1,5 +1,5 @@
 {
-  "passed": 26,
+  "passed": 27,
   "checks": [
     "TQL041 separate owner login gate",
     "TQL001 unique active trip selected",
@@ -19,6 +19,7 @@
     "TQL019 inbox received records visible",
     "TQL011/052 original file hash/type and completion verified by real API",
     "TQL020 manual field confirmation retains value and provenance",
+    "TQL022 financial review shows confirmed payment without changing expenses",
     "TQL019 deferred filter and count preserved",
     "TQL049 no horizontal overflow 320",
     "TQL049 no horizontal overflow 375",
@@ -38,7 +39,7 @@
   },
   "regression": {
     "menuSelection": 201,
-    "unitAndApi": 245,
+    "unitAndApi": 251,
     "productionDataUsed": false,
     "deployed": false
   },
@@ -58,5 +59,10 @@
       "actions": 17,
       "status": "plist structure verified; unsigned; device execution unverified"
     }
-  ]
+  ],
+  "financialReview": {
+    "modelTests": 5,
+    "apiTests": 1,
+    "scope": "local Inbox preview only; no final DB writes"
+  }
 }

@@ -150,11 +150,16 @@ export async function handleTravelLog(req, res, env = process.env, { store: supp
         if (Object.keys(data).some(k => !allowed.includes(k))) throw logError('invalid_patch');
         if (data.reviewState && !['needs_review', 'deferred', 'rejected'].includes(data.reviewState)) throw logError('invalid_review_state');
         const { revision, fieldEvidence, reviewState, ...change } = data;
-        if (fieldEvidence && (typeof fieldEvidence !== 'object' || Array.isArray(fieldEvidence) || Object.entries(fieldEvidence).some(([key, e]) => !['amount', 'currency', 'transactionId', 'paymentChannel', 'fundingMethod', 'paidKrw', 'consumed', 'visitConfirmed', 'placeId', 'mealRecordId', 'visitMode'].includes(key) || !e || !['confirmed', 'estimated', 'unknown'].includes(e.confidenceStatus) || !['user', 'receipt', 'inferred'].includes(e.evidenceType) || !['string', 'boolean', 'number'].includes(typeof e.value) && e.value !== null))) throw logError('invalid_evidence');
+        if (fieldEvidence && (typeof fieldEvidence !== 'object' || Array.isArray(fieldEvidence) || Object.entries(fieldEvidence).some(([key, e]) => !['amount', 'currency', 'transactionId', 'paymentChannel', 'fundingMethod', 'financialKind', 'originalCaptureId', 'orderCaptureId', 'paidKrw', 'consumed', 'visitConfirmed', 'placeId', 'mealRecordId', 'visitMode'].includes(key) || !e || !['confirmed', 'estimated', 'unknown'].includes(e.confidenceStatus) || !['user', 'receipt', 'inferred'].includes(e.evidenceType) || !['string', 'boolean', 'number'].includes(typeof e.value) && e.value !== null))) throw logError('invalid_evidence');
         const payload = validateCapture({ ...capturePayload(row), ...change }); requireLogTrip(identity, payload.tripId);
         const evidence = fieldEvidence && Object.fromEntries(Object.entries(fieldEvidence).map(([key, e]) => {
           if (e.sourceAttachmentId && !row.attachments.some(a => a.attachmentId === e.sourceAttachmentId && a.uploadState === 'complete')) throw logError('evidence_forbidden', 403);
           if (e.sourceRecordId && !UUID.test(e.sourceRecordId)) throw logError('invalid_evidence');
+          if (key === 'financialKind' && e.value !== null && !['order', 'payment', 'refund', 'transfer'].includes(e.value)) throw logError('invalid_evidence');
+          if (['originalCaptureId', 'orderCaptureId'].includes(key) && e.value !== null) {
+            const linked = UUID.test(e.value) && store.capture(identity.ownerId, e.value);
+            if (!linked || linked.deletedAt || linked.captureId === row.captureId || linked.tripId !== payload.tripId) throw logError('linked_capture_unavailable', 403);
+          }
           if (typeof e.value === 'string' && e.value.length > 1000 || typeof e.value === 'number' && !Number.isFinite(e.value)) throw logError('invalid_evidence');
           return [key, { value: e.value, confidenceStatus: e.confidenceStatus, evidenceType: e.evidenceType,
             sourceAttachmentId: e.sourceAttachmentId || null, sourceRecordId: e.sourceRecordId || null,
@@ -173,7 +178,7 @@ export async function handleTravelLog(req, res, env = process.env, { store: supp
         if (data.revision !== row.revision) throw logError('revision_conflict', 409);
         if (data.dryRun !== true) throw logError('integration_setup_required', 503);
         const existing = store.list('capture', identity.ownerId).filter(r => !r.deletedAt && r.tripId === row.tripId);
-        return send(200, { mode: 'dry_run', applied: false, ...planLogTargets(row, data.targets), duplicateCandidates: duplicateLogCandidates(row, existing) });
+        return send(200, { mode: 'dry_run', applied: false, ...planLogTargets(row, data.targets, existing), duplicateCandidates: duplicateLogCandidates(row, existing) });
       }
       if (['analyze', 'retry'].includes(match[2]) && req.method === 'POST') throw logError('integration_setup_required', 503);
     }
