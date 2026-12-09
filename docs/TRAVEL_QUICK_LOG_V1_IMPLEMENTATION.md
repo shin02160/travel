@@ -55,6 +55,18 @@ API dry run의 지출 대상은 이 검토를 통과해야 한다. `amountMinor`
 
 하루 마감 누락 후보와 보수적인 Meal/Place 대상 계획은 로컬 함수로 제공한다. AI 추출, 일기 생성, 영양·수분 실제 연동, Apple Watch, 위치 후보 검색, 사진 자동 묶음은 미구현이다. 완료 여행 상태·공유·사용자 평가·코치 의견을 자동 변경하는 경로는 없다.
 
+## 후속: 백업 복구·오프라인 캐시 (2026-12-10)
+
+암호화 백업은 한 IndexedDB 읽기 트랜잭션에서 최신 여행 context·기록·첨부를 읽는다. 이전의 잠금 해제 시점 context를 내보내던 문제를 수정했다. 복원 시 보관함 암호, AES-GCM 인증, record/captureId·원본 관계, 첨부 수·크기·SHA-256을 모두 검증한 후 insert-only 트랜잭션으로 저장한다. 잘못된 암호/변조/파일 누락/중복 자료/기존 보관함 충돌은 부분 저장 없이 실패한다. 최대 백업은 64MiB이며 원본 암호화 형식 v1은 유지한다. 기존 백업도 같은 암호와 정상 원본을 포함하면 복원할 수 있다.
+
+`QuickLogBackupRestore.jsx`는 파일 선택 → 보관함 암호 → 검증 후 복원 흐름과 실패 안내를 제공한다. 인증 암호를 서버로 보내지 않으며, 복원 성공은 Notion 반영 완료를 의미하지 않는다. 복원 후에도 서버 전송에는 별도 소유자 로그인이 필요하다.
+
+`scripts/travel-log-shell-plugin.mjs`는 HTML/manifest/worker 코드 해시로 빌드별 공개 캐시를 구분하고 해당 빌드의 HTML을 worker에 포함한다. 설치 실패 시 불완전한 새 캐시만 제거하며 이전 캐시를 유지한다. 다른 앱 캐시·API·개인 사진·query URL은 건드리지 않는다. 새 온라인 HTML을 예전 오프라인 캐시에 덮어쓰지 않는다.
+
+검증: 전체 자동 테스트 **254/254**, 기존 Chromium 기능 **27/27**, 암호화 백업 복원 Chromium **12/12** 및 WebKit **12/12**, lint/OFF·ON build 통과. 캐시 설치 실패·버전 변경·개인 API 제외는 별도 테스트 3개로 검증했다. WebKit 전체 흐름의 offline `page.reload`는 여전히 내부 오류로 실패하므로 iPhone Safari 완료로 판정하지 않는다. 단축어 실기기 서명·공유/재전송은 이번 단계에서 완료하지 않았다. 운영 재배포·환경변수 변경·외부 쓰기 없음.
+
+추가 변경: `src/quickLogVault.js`, `QuickLogBackupRestore.jsx`, `TravelQuickLog.jsx`, `public/travel-log-sw.js`, `vite.config.js`, `scripts/travel-log-shell-plugin.mjs`, 합성 QA 서버·복원 브라우저 스크립트·shell 테스트. [복원 화면 증적](qa/quick-log/backup-restored-390.png).
+
 ## iPhone Shortcuts PoC
 
 `shortcuts/travel-quick-log/README.md`의 세 unsigned 파일과 생성 스크립트를 제공한다. 구조 검사만 수행했다. iPhone 설치/서명/실행·Siri·공유 시트 권한·네트워크 실패 복구는 미검증이다. 자동 식사 세션 연결과 공유 파일 자동 업로드도 미구현이다. 따라서 IOS-01 완료가 아니다.

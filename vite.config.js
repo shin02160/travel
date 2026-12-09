@@ -4,13 +4,14 @@ import { handleTrips } from './server/notion-trips.js'
 import { handleAuth } from './server/auth-core.js'
 import { handleWeather } from './api/weather.js'
 import { handleTravelLog } from './server/travel-log.js'
+import { travelLogShellPlugin } from './scripts/travel-log-shell-plugin.mjs'
 
 // Local development API. For production, api/auth.js runs as a Vercel function.
 export default defineConfig(({ mode }) => {
   const env = { ...process.env, ...loadEnv(mode, process.cwd(), '') }
   return {
     build: { manifest: env.VITE_TRAVEL_LOG_ENABLED === 'true' },
-    plugins: [react(), {
+    plugins: [react(), travelLogShellPlugin(env.VITE_TRAVEL_LOG_ENABLED === 'true'), {
       name: 'travel-local-api',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {

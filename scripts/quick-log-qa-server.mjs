@@ -17,6 +17,12 @@ const server = createServer(async (req, res) => {
     if (req.url === '/__qa/reset' && req.method === 'POST' && req.headers['x-qa-test'] === 'quick-log') { store.close(); store = sqliteLogStore(); return res.end('synthetic reset'); }
     if (req.url.startsWith('/api/travel-log/')) return handleTravelLog(req, res, config, { store });
     if (req.url === '/api/trips') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ trips })); }
+    // Expose only these two source modules for native browser crypto/IndexedDB recovery QA.
+    if (['/__qa/vault-module', '/__qa/model-module'].includes(req.url)) {
+      const path = req.url === '/__qa/vault-module' ? 'src/quickLogVault.js' : 'src/quickLogModel.js';
+      const source = (await readFile(resolve(path), 'utf8')).replace("'./quickLogModel.js'", "'/__qa/model-module'");
+      res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-store'); return res.end(source);
+    }
     if (req.url.startsWith('/api/')) { res.statusCode = 401; res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify({ error: 'trip_pin_required' })); }
     const url = new URL(req.url, 'http://localhost'), path = resolve(root, `.${decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)}`);
     if (!path.startsWith(root + '/') && !path.startsWith(root + '\\')) { res.statusCode = 403; return res.end(); }

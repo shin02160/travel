@@ -34,12 +34,12 @@
   "environment": "local API / SQLite memory / synthetic fixtures only",
   "webkit": {
     "status": "failed",
-    "case": "offline page reload",
-    "limitation": "Windows Playwright WebKit reload internal error; physical iPhone Safari not verified"
+    "case": "offline page.reload",
+    "limitation": "Internal error reproduced on Windows Playwright WebKit after versioned-shell change; physical iPhone Safari unverified. Backup recovery separately passes 12 checks."
   },
   "regression": {
     "menuSelection": 201,
-    "unitAndApi": 251,
+    "unitAndApi": 254,
     "productionDataUsed": false,
     "deployed": false
   },
@@ -64,5 +64,43 @@
     "modelTests": 5,
     "apiTests": 1,
     "scope": "local Inbox preview only; no final DB writes"
-  }
+  },
+  "backupChromium": {
+    "passed": 12,
+    "checks": [
+      "backup contains ciphertext only",
+      "wrong-password: no partial restore or owner metadata",
+      "tampered-cipher: no partial restore or owner metadata",
+      "missing-file: no partial restore or owner metadata",
+      "duplicate-record: no partial restore or owner metadata",
+      "authenticated restore succeeds",
+      "latest encrypted trip context survives backup",
+      "original ID, memo and photo hash preserved",
+      "existing vault never overwritten",
+      "restore UI clears passphrase",
+      "restored vault opens without owner network login",
+      "restored memo appears in Inbox after unlock"
+    ],
+    "environment": "native browser IndexedDB + WebCrypto, synthetic backup only"
+  },
+  "backupWebKit": {
+    "passed": 12,
+    "checks": [
+      "backup contains ciphertext only",
+      "wrong-password: no partial restore or owner metadata",
+      "tampered-cipher: no partial restore or owner metadata",
+      "missing-file: no partial restore or owner metadata",
+      "duplicate-record: no partial restore or owner metadata",
+      "authenticated restore succeeds",
+      "latest encrypted trip context survives backup",
+      "original ID, memo and photo hash preserved",
+      "existing vault never overwritten",
+      "restore UI clears passphrase",
+      "restored vault opens without owner network login",
+      "restored memo appears in Inbox after unlock"
+    ],
+    "environment": "native browser IndexedDB + WebCrypto, synthetic backup only"
+  },
+  "recoveryVerifiedOn": "2026-12-10 Asia/Seoul",
+  "deployedRecoveryChanges": false
 }

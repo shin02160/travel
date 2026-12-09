@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOG_TYPES, LOG_MIMES, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, newCapture, validateCapture, mealSessions, captureLabel, selectActiveTrip, dailyReview, localLogTime, resolveLogWallTime, canonicalCapture } from '../quickLogModel.js';
-import { unlockLogVault, vaultOwners, exportLogBackup, restoreLogBackup } from '../quickLogVault.js';
+import { unlockLogVault, vaultOwners, exportLogBackup } from '../quickLogVault.js';
 import { logRequest, logJSON, syncLogVault } from '../quickLogTransport.js';
 import { Icon } from '../icons.jsx';
+import QuickLogBackupRestore from './QuickLogBackupRestore.jsx';
 import QuickLogOriginals from './QuickLogOriginals.jsx';
 import QuickLogFinancialReview from './QuickLogFinancialReview.jsx';
 import { FINANCIAL_KINDS } from '../quickLogFinancial.js';
@@ -24,7 +25,7 @@ export default function TravelQuickLog({ initialTripId = null, mode = 'quicklog'
   const [devices, setDevices] = useState([]), [deviceToken, setDeviceToken] = useState('');
   const [fieldDraft, setFieldDraft] = useState({});
   const [timeDraft, setTimeDraft] = useState({ day: '', wall: '', zone: '', dateOnly: false }), [placeDraft, setPlaceDraft] = useState(''), [tripDraft, setTripDraft] = useState('');
-  const saving = useRef(false), syncing = useRef(false), clicks = useRef({}), picker = useRef(null), importPicker = useRef(null), backupPicker = useRef(null), captureMoment = useRef(null), alive = useRef(true), listScroll = useRef(0), listRef = useRef(null);
+  const saving = useRef(false), syncing = useRef(false), clicks = useRef({}), picker = useRef(null), importPicker = useRef(null), captureMoment = useRef(null), alive = useRef(true), listScroll = useRef(0), listRef = useRef(null);
   const activeVault = useRef(null);
   const selectedTrip = trips.find(t => t.id === tripId);
   const completedTrip = ['완료', '종료', '취소'].includes(selectedTrip?.fields?.상태);
@@ -172,7 +173,7 @@ export default function TravelQuickLog({ initialTripId = null, mode = 'quicklog'
         {!session && owners.length > 1 && <label>기기 보관함<select value={ownerChoice} onChange={e => setOwnerChoice(e.target.value)}>{owners.map(owner => <option key={owner}>{owner}</option>)}</select></label>}
         <label>{session && !owners.includes(session.ownerId) ? '새 기기 보관함 암호 (12자 이상)' : '기기 보관함 암호'}<input type="password" autoComplete="off" value={passphrase} onChange={e => setPassphrase(e.target.value)} required minLength={12} /></label><button disabled={busy}>기기 보관함 열기</button>
         <p>암호화된 기록은 이 브라우저에 보관됩니다. 암호를 분실하면 복구할 수 없습니다. 기기 데이터 삭제·OS 정리 전 백업해 주세요.</p></form>}
-      <button type="button" onClick={() => backupPicker.current.click()}>암호화 백업 복원</button><input ref={backupPicker} type="file" accept="application/json" hidden onChange={async e => { try { await restoreLogBackup(await e.target.files[0].text()); setOwners(await vaultOwners()); setMessage('복원했습니다. 보관함 암호로 열어 주세요.'); } catch (err) { setError(err.message); } }} />
+      <QuickLogBackupRestore onRestored={async result => { setOwners(await vaultOwners()); setOwnerChoice(result.ownerId); setMessage(`기록 ${result.captures}건·첨부 ${result.attachments}개를 검증해 복원했습니다. 보관함을 열어 주세요.`); }} />
       {status}</div> : <>
       <div className="quick-log-toolbar"><button type="button" aria-pressed={mode === 'quicklog'} onClick={() => onModeChange('quicklog')}>빠른 기록</button><button type="button" aria-pressed={mode === 'inbox'} onClick={() => onModeChange('inbox')}>Travel Inbox</button>
         <button type="button" onClick={() => { activeVault.current = null; setVault(null); setRows([]); setServerRows([]); setDeviceToken(''); }}>기기 잠금</button></div>

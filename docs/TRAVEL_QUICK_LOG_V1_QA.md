@@ -18,7 +18,7 @@
 | TQL-012 | P | 위치 불명 허용. EXIF 해석은 미구현, iOS 거부 실기기 미검증 |
 | TQL-013 | N | 음성 파일 원본 가져오기만 구현. 전사 기능·실패 UX 미구현 |
 | TQL-014 | L | Chromium offline 메타데이터+PNG 암호화 트랜잭션 |
-| TQL-015 | P | Chromium offline reload·동일 원본 재전송 확인. WebKit reload 실패, iPhone 앱 종료 복귀 미검증 |
+| TQL-015 | P | Chromium offline reload·재전송, 빌드별 캐시, 최신 context·메모·사진 백업 복원 검증. 복원12건 Chromium/WebKit 통과. WebKit offline reload 실패, iPhone 앱 종료 복귀 미검증 |
 | TQL-016 | L | IndexedDB 용량 실패 주입, 성공 알림 없음·초안 보존 |
 | TQL-017 | L/U | 응답 유실 재전송, API canonical 충돌·동일 ID 중복 없음 |
 | TQL-018 | L/U | 만료 시 대기·재로그인 후 전송. 실제 iPhone 보관 기간 미검증 |
@@ -44,7 +44,7 @@
 | TQL-038 | U | 미확인 nutrition/water null 유지 |
 | TQL-039 | N | 열량/수분 실제 adapter 없음. 자동 생성 차단 |
 | TQL-040 | U | 열린 식사·첨부 미완료 등 하루 마감 후보만 표시 |
-| TQL-041 | L/U | 공개/PIN/관리자 세션 기록 권한 거부·vault 잠금 원문 숨김 |
+| TQL-041 | L/U | 공개/PIN/관리자 세션 권한 거부·vault 잠금 원문 숨김. 암호/원문/첨부 검증 전 복원 저장 금지, 기존 vault 덮어쓰기 차단 |
 | TQL-042 | U | 다른 owner/trip ID 노출·변경 거부 |
 | TQL-043 | U | 기기 토큰은 수집·첨부 전송만 허용, 조회·검토 거부 |
 | TQL-044 | U | 만료/폐기 토큰·Origin·악성 형식·해시 불일치 차단. 운영 로그 실증 없음 |
