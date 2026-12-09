@@ -1,0 +1,62 @@
+{
+  "passed": 26,
+  "checks": [
+    "TQL041 separate owner login gate",
+    "TQL001 unique active trip selected",
+    "TQL004 actual local save precedes delayed API",
+    "TQL005 double click creates one record",
+    "TQL004 captured click instant retained",
+    "TQL006 missing location does not prevent capture",
+    "TQL008 open meal explicit choice",
+    "TQL007 meal start/end pair closes session",
+    "TQL014 offline transaction succeeds",
+    "TQL041 local plaintext hidden while vault locked",
+    "TQL015 cached shell + encrypted vault survives offline reload",
+    "TQL041 IndexedDB contains sealed records, no raw note",
+    "TQL011/014 original image + metadata transaction saved offline",
+    "TQL016 storage failure keeps draft, no success toast",
+    "TQL015/017 offline replay produces exactly one original",
+    "TQL019 inbox received records visible",
+    "TQL011/052 original file hash/type and completion verified by real API",
+    "TQL020 manual field confirmation retains value and provenance",
+    "TQL019 deferred filter and count preserved",
+    "TQL049 no horizontal overflow 320",
+    "TQL049 no horizontal overflow 375",
+    "TQL049 no horizontal overflow 430",
+    "TQL049 no horizontal overflow 1440",
+    "TQL049 quick tile is 72px or taller",
+    "TQL003 completed trip requires explicit past-date mode",
+    "No React render errors"
+  ],
+  "errors": [],
+  "serverRecords": 5,
+  "environment": "local API / SQLite memory / synthetic fixtures only",
+  "webkit": {
+    "status": "failed",
+    "case": "offline page reload",
+    "limitation": "Windows Playwright WebKit reload internal error; physical iPhone Safari not verified"
+  },
+  "regression": {
+    "menuSelection": 201,
+    "unitAndApi": 245,
+    "productionDataUsed": false,
+    "deployed": false
+  },
+  "shortcuts": [
+    {
+      "file": "여행 기록 다시 보내기 PoC_unsigned.shortcut",
+      "actions": 8,
+      "status": "plist structure verified; unsigned; device execution unverified"
+    },
+    {
+      "file": "여행 기록 원본 보관 PoC_unsigned.shortcut",
+      "actions": 3,
+      "status": "plist structure verified; unsigned; device execution unverified"
+    },
+    {
+      "file": "여행 빠른 기록 PoC_unsigned.shortcut",
+      "actions": 17,
+      "status": "plist structure verified; unsigned; device execution unverified"
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 
 My Travel Hub의 여행 정보를 읽는 React 앱입니다. 여행 목록은 공개하고, 상세는 여행별 숫자 4자리 PIN으로 잠급니다. 여행 데이터는 Notion에서 관리합니다.
 
+Travel Quick Log 로컬 MVP는 기본 OFF입니다. 운영 배포·외부 쓰기는 활성화하지 않았습니다. 범위, 실행 방법, QA와 남은 승인 항목은 [구현 기록](docs/TRAVEL_QUICK_LOG_V1_IMPLEMENTATION.md)을 참고하세요.
+
 ## 로컬 실행
 
 Node.js 24에서 아래 명령을 실행합니다.

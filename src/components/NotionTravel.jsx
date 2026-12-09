@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import { analyticsPath, redactAnalyticsEvent } from '../travelAnalytics.js';
 import { Icon } from '../icons.jsx';
@@ -47,11 +47,12 @@ import './NotionTravel.css';
 import './JourneyEditorial.css';
 import './JourneyManagement.css';
 import './JourneyRefinements.css';
+const TravelQuickLog = import.meta.env.VITE_TRAVEL_LOG_ENABLED === 'true' ? lazy(() => import('./TravelQuickLog.jsx')) : null;
 
 const TABS = {
   overview: '개요', today: '오늘 일정', schedule: '일정', bookings: '예약', budgets: '예산',
   expenses: '지출', receipts: '영수증', checklist: '체크리스트', packing: '간편 체크리스트', shopping: '쇼핑 리스트',
-  photos: '사진', info: '정보',
+  photos: '사진', info: '정보', ...(import.meta.env.VITE_TRAVEL_LOG_ENABLED === 'true' ? { quicklog: '빠른 기록', inbox: 'Travel Inbox' } : {}),
 };
 const TAB_ICONS = {
   overview: 'compass', today: 'calendar', schedule: 'calendar', bookings: 'plane', budgets: 'wallet',
@@ -572,7 +573,7 @@ function readRoute() {
   const tripId = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(trip) ? trip : null;
   const tab = params.get('tab');
   const date = params.get('date');
-  return { tripId, tab: tripId && Object.hasOwn(TABS, tab) ? tab : 'overview',
+  return { tripId, tab: Object.hasOwn(TABS, tab) && (tripId || ['quicklog', 'inbox'].includes(tab)) ? tab : 'overview',
     selectedDate: tripId && date === datePart(date) ? date : null };
 }
 
@@ -653,7 +654,7 @@ export default function NotionTravel() {
       params.set('trip', nextTrip);
       params.set('tab', nextTab);
       if (date) params.set('date', date);
-    }
+    } else if (['quicklog', 'inbox'].includes(nextTab)) params.set('tab', nextTab);
     url.hash = params.toString();
     if (url.href !== window.location.href) {
       if (replace) window.history.replaceState(null, '', url);
@@ -695,9 +696,11 @@ export default function NotionTravel() {
           {current?.data && (
             <button className="travel-secondary" onClick={refresh} disabled={savingChecklist}><Mark name="sync" />새로고침</button>
           )}
+          {import.meta.env.VITE_TRAVEL_LOG_ENABLED === 'true' && <button className="travel-secondary" onClick={() => navigate(tripId, 'quicklog')}>빠른 기록</button>}
         </div>
       </header>
       <main id="travel-content" className="travel-content" ref={content} tabIndex={-1}>
+        {['quicklog', 'inbox'].includes(tab) ? <Suspense fallback={<p role="status">기록 화면을 불러오는 중입니다.</p>}><TravelQuickLog key="owner-quick-log" initialTripId={tripId} mode={tab} onModeChange={next => navigate(tripId, next)} onExit={() => navigate(tripId)} /></Suspense> : <>
         {tripId && <button className="travel-back" onClick={() => navigate(null)}><Mark name="chevronLeft" />여행 목록</button>}
         {!current && (tab === 'expenses' ? (
           <div className="travel-empty expense-stats-loading" role="status">
@@ -726,6 +729,7 @@ export default function NotionTravel() {
             onSelectTab={next => navigate(tripId, next, true, selectedDate)}
             onDateChange={date => navigate(tripId, 'today', true, date)} />
         )}
+        </>}
       </main>
     </div>
   );
