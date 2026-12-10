@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { newCapture, validateCapture, mealSessions, selectActiveTrip, captureLabel, dailyReview, localLogTime, resolveLogWallTime } from '../src/quickLogModel.js';
+import { planLogTargets, duplicateLogCandidates, minorAmount } from '../src/quickLogIntegration.js';
+import { sqliteLogStore } from '../server/travel-log-store.js';
+import { applyLogPlan, logApplyState } from '../server/travel-log-sync.js';
+import { syncLogVault } from '../src/quickLogTransport.js';
+const trip = randomUUID();
+const capture = (type = 'arrival', time = '2026-12-07T02:00:00Z', zone = 'Asia/Shanghai', extra = {}) => ({ ...newCapture({ type, tripId: trip }, new Date(time), zone), ...extra });
+const evidence = value => ({ confidenceStatus: 'confirmed', value, evidenceType: 'user' });
+
+test('TQL-001/002/003/035: only unique in-progress local-date trip auto-selects; completed and unknown time never invented', () => {
+  const now = new Date('2026-12-07T02:00:00Z');
+  const ongoing = { id: trip, calendarZone: 'Asia/Shanghai', fields: { 상태: '여행중', 여행기간: '2026-12-05 ~ 2026-12-08' } };
+  assert.equal(selectActiveTrip([ongoing], now), trip);
+  assert.equal(selectActiveTrip([ongoing, { ...ongoing, id: randomUUID() }], now), null);
+  assert.equal(selectActiveTrip([{ ...ongoing, fields: { ...ongoing.fields, 상태: '완료' } }], now), null);
+  const past = newCapture({ type: 'arrival', tripId: trip, pastDate: '2026-12-05' }, now, 'Asia/Seoul');
+  assert.equal(validateCapture(past).occurredAtUtc, null); assert.match(captureLabel(past), /시간 미정/);
+  assert.equal(past.capturedAtUtc, now.toISOString()); assert.equal(ongoing.fields.상태, '여행중');
+});
+test('TQL-004/006/007/008/009/010/033/034: device times, independent meal sessions, midnight and cross-zone elapsed times', () => {
+  const id = randomUUID(), start = capture('meal_start', '2026-12-07T15:50:00Z', 'Asia/Shanghai', { mealSessionId: id });
+  const end = capture('meal_end', '2026-12-07T16:20:00Z', 'Asia/Shanghai', { mealSessionId: id });
+  assert.equal(validateCapture(start).place, null); assert.equal(mealSessions([start, end], trip)[0].elapsedMinutes, 30);
+  assert.equal(start.localDate, '2026-12-07'); assert.equal(end.localDate, '2026-12-08');
+  assert.equal(mealSessions([start], trip)[0].open, true); assert.equal(mealSessions([end], trip)[0].missingStart, true);
+  assert.equal(mealSessions([start, { ...start, captureId: randomUUID() }], trip)[0].conflict, true);
+  const flightStart = capture('meal_start', '2026-12-08T05:20:00Z', 'Asia/Shanghai', { mealSessionId: id });
+  const flightEnd = capture('meal_end', '2026-12-08T08:40:00Z', 'Asia/Seoul', { mealSessionId: id });
+  assert.equal(captureLabel(flightStart).includes('13:20'), true); assert.equal(captureLabel(flightEnd).includes('17:40'), true);
+  assert.equal(mealSessions([flightStart, flightEnd], trip)[0].elapsedMinutes, 200);
+  const dst1 = capture('meal_start', '2026-11-01T05:30:00Z', 'America/New_York', { mealSessionId: id });
+  const dst2 = capture('meal_end', '2026-11-01T06:30:00Z', 'America/New_York', { mealSessionId: id });
+  assert.equal(mealSessions([dst1, dst2], trip)[0].elapsedMinutes, 60);
+  assert.notEqual(dst1.offsetMinutes, dst2.offsetMinutes);
+  assert.equal(resolveLogWallTime('2026-11-01T01:30', 'America/New_York').length, 2);
+  assert.equal(resolveLogWallTime('2026-03-08T02:30', 'America/New_York').length, 0);
+  assert.equal(localLogTime(start.capturedAtUtc, 'Asia/Shanghai').offsetMinutes, 480);
+});
+test('TQL-031/032/034/035: malformed timestamps, false zones, actual midnight substitution and time reversal rejected', () => {
+  const row = capture();
+  for (const change of [{ capturedAtUtc: '2026-02-30T02:00:00Z' }, { offsetMinutes: 540 }, { timeZone: 'Invalid/Zone' }, { timePrecision: 'date_only' }, { localDate: '2026-02-30' }, { occurredEndAtUtc: '2026-01-01T02:00:00Z' }]) assert.throws(() => validateCapture({ ...row, ...change }));
+  const original = structuredClone(row); validateCapture(row); assert.deepEqual(row, original);
+});
+test('TQL-022/023/024/025/026/027/030/036/037/038/039: cautious mapping never invents money, visits, sharing, nutrition or duplicates', () => {
+  const row = { ...capture('receipt'), reviewState: 'needs_review', attachments: [], fieldEvidence: { amount: evidence('244'), currency: evidence('CNY'), transactionId: evidence('synthetic-transaction'), paidKrw: evidence(48097), paymentChannel: evidence('Alipay'), fundingMethod: evidence('트래블로그 카드') } };
+  assert.equal(minorAmount('244', 'CNY'), 24400); assert.equal(minorAmount('48097', 'KRW'), 48097); assert.equal(minorAmount('1.1', 'KRW'), null); assert.equal(minorAmount('', 'CNY'), null);
+  const plan = planLogTargets(row, ['expense', 'visit', 'meal', 'food', 'water']);
+  assert.equal(plan.plans[0].projection.amountMinor, 24400); assert.equal(plan.plans[0].projection.paidKrw, 48097);
+  assert.equal(plan.plans[0].projection.paymentChannel, 'Alipay'); assert.equal(plan.plans[0].projection.fundingMethod, '트래블로그 카드');
+  assert.ok(plan.plans.slice(1).every(p => p.state === 'needs_review'));
+  assert.ok(plan.plans.every(p => p.projection.sharing === false && p.projection.nutrition === null && p.projection.waterMl === null));
+  assert.equal(plan.plans.filter(p => p.target === 'expense').length, 1);
+  assert.equal(duplicateLogCandidates(row, [{ ...row, captureId: randomUUID() }]).length, 1);
+  assert.equal(duplicateLogCandidates(row, [{ ...row, captureId: randomUUID(), fieldEvidence: { amount: evidence('244'), currency: evidence('CNY') } }]).length, 0);
+  const visited = { ...row, fieldEvidence: { ...row.fieldEvidence, placeId: evidence(randomUUID()), visitConfirmed: evidence(true), visitMode: evidence('online') } };
+  assert.equal(planLogTargets(visited, ['visit']).plans[0].state, 'needs_review');
+  const meal = { ...row, fieldEvidence: { consumed: evidence(true), mealRecordId: evidence(randomUUID()) } };
+  assert.equal(planLogTargets(meal, ['meal']).plans[0].intent, 'link');
+  assert.notEqual(planLogTargets(row, ['visit']).plans[0].sourceKey, planLogTargets({ ...row, captureId: randomUUID() }, ['visit']).plans[0].sourceKey);
+});
+test('TQL-028/029/051/052: durable operations survive uncertain create, reconcile, verify and retry only failed target', async t => {
+  const store = sqliteLogStore(); t.after(() => store.close());
+  const owner = randomUUID(), row = { ...capture(), reviewState: 'approved', revision: 1 }, plan = { target: 'schedule', sourceKey: `TQL:${row.captureId}:schedule`, intent: 'create', state: 'ready_for_adapter' };
+  let created = 0, found = [];
+  const adapter = { find: async () => found, verify: async () => true, apply: async () => { created++; found = [{ id: randomUUID() }]; throw Error('response lost'); } };
+  const first = await applyLogPlan(store, owner, row, plan, adapter);
+  assert.equal(first.state, 'reconcile_required'); assert.equal(created, 1);
+  const second = await applyLogPlan(store, owner, row, plan, adapter);
+  assert.equal(second.state, 'verified'); assert.equal(created, 1);
+  assert.equal((await applyLogPlan(store, owner, row, plan, adapter)).state, 'verified'); assert.equal(created, 1);
+  const noProof = await applyLogPlan(store, owner, row, { ...plan, target: 'receipt', sourceKey: `TQL:${row.captureId}:receipt` }, { find: async () => [], verify: async () => false, apply: async () => { throw Error('uncertain'); } });
+  assert.equal(noProof.state, 'reconcile_required'); assert.equal(logApplyState([second, noProof]), 'partial');
+  assert.equal(logApplyState([second]), 'applied');
+});
+test('TQL-014/015/017/018: local transport keeps ID, separates files, response-loss and auth retry without deleting originals', async () => {
+  const payload = capture(); let row = { ...payload, original: payload, files: [], transportState: 'local_pending' }, posts = 0;
+  const vault = { list: async () => [structuredClone(row)], save: async value => { row = structuredClone(value); } };
+  await syncLogVault(vault, { online: () => false, request: () => assert.fail('offline request') }); assert.equal(posts, 0);
+  await syncLogVault(vault, { online: () => true, request: async (_path, options) => { posts++; assert.equal(options.headers['Idempotency-Key'], payload.captureId); const e = Error('expired'); e.status = 401; throw e; } });
+  assert.equal(row.transportState, 'blocked_auth'); assert.equal(row.original.captureId, payload.captureId);
+  row.nextRetryAt = 0;
+  await syncLogVault(vault, { online: () => true, request: async () => ({ revision: 1, receivedAtUtc: '2026-12-09T02:01:00Z', duplicate: true }) });
+  assert.equal(row.transportState, 'server_saved'); assert.equal(row.capturedAtUtc, payload.capturedAtUtc); assert.ok(row.original);
+});
+test('TQL-040: daily review shows evidence-based gaps without closing meals or approving receipts', () => {
+  const row = { ...capture('meal_start'), mealSessionId: randomUUID(), attachments: [], attachmentIds: [randomUUID()] };
+  const original = structuredClone(row); const summary = dailyReview([row], trip, row.localDate);
+  assert.equal(summary.openMeals.length, 1); assert.equal(summary.pendingAttachments.length, 1); assert.equal(summary.unresolved.length, 1); assert.deepEqual(row, original);
+});

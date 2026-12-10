@@ -23,6 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .vercel
+.travel-log-dev/
 
 # Never commit private server-side credentials
 .env

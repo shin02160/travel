@@ -356,5 +356,24 @@
     "friendRecommendations": 17,
     "reelsRecommendations": 3,
     "newVersionDeployed": false
+  },
+  "production_release": {
+    "deployment": "dpl_9auifKyQrg8WuxabtXhJjDCppPPn",
+    "sha": "2df63368dec9eaf6bdc2610eeaa023ab104bcd13",
+    "state": "READY",
+    "alias": "travel-navy-omega.vercel.app",
+    "verifiedOn": "2026-12-09 KST",
+    "candidateCount": 3,
+    "friendRecommendations": 17,
+    "reelsRecommendations": 3,
+    "candidateCheckboxes": 0,
+    "candidateProcedureProgress": 0,
+    "tripState": "완료",
+    "checklistCount": 21,
+    "preparationDone": 11,
+    "preparationTotal": 12,
+    "preparationPercent": 92,
+    "runtimeErrorsLast5Minutes": 0,
+    "all20RerunOnProduction": false
   }
 }
