@@ -45,8 +45,11 @@ export async function handleTravelLog(req, res, env = process.env, { store: supp
   res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
   try {
     if (env.TRAVEL_LOG_ENABLED !== 'true') return send(503, { error: 'travel_log_disabled' });
-    const config = logConfiguration(env), store = suppliedStore ?? configuredLogStore(env);
-    if (!config || !store) return send(503, { error: 'travel_log_setup_required' });
+    const config = logConfiguration(env);
+    if (!config) return send(503, { error: 'travel_log_setup_required' });
+    const store = suppliedStore ?? await configuredLogStore(env);
+    if (!store) return send(503, { error: 'travel_log_setup_required' });
+    if (store.ready) await store.ready();
     const url = new URL(req.url, 'http://localhost');
     const path = url.pathname === '/api/travel-log' ? url.searchParams.get('logPath') || '' : url.pathname.replace(/^\/api\/travel-log\/?/, '');
     if (!/^[\w/-]*$/.test(path)) throw logError('invalid_path');
@@ -54,96 +57,93 @@ export async function handleTravelLog(req, res, env = process.env, { store: supp
     if (path === 'session' && req.method === 'POST') {
       logOrigin(req, behindVercel);
       const address = behindVercel ? req.headers['x-vercel-forwarded-for'] : req.socket?.remoteAddress;
-      if (!store.rate(digest(String(address || 'unknown')), 5)) throw logError('login_rate_limited', 429);
+      if (!(await store.rate(digest(String(address || 'unknown')), 5))) throw logError('login_rate_limited', 429);
       const data = await jsonBody(req);
       if (!passwordMatches(data.password, env.TRAVEL_LOG_OWNER_PASSWORD_HASH)) throw logError('owner_required', 401);
       const token = secretToken(), expiresAt = Date.now() + 30 * 60_000;
-      store.put('session', config.ownerId, digest(token), { expiresAt, authVersion: config.authVersion }); cookie(token, 1800);
+      await store.put('session', config.ownerId, digest(token), { expiresAt, authVersion: config.authVersion }); cookie(token, 1800);
       return send(200, { ownerId: config.ownerId, trips: config.trips, expiresAt, sandbox: !env.VERCEL });
     }
-    const identity = authenticateLog(req, store, config);
+    const identity = await authenticateLog(req, store, config);
     const mutation = !['GET', 'HEAD'].includes(req.method);
     if (mutation && !identity.device) logOrigin(req, behindVercel);
     const captureOnly = path === 'captures' && req.method === 'POST' || ['uploads/init', 'uploads/complete'].includes(path) && req.method === 'POST' || /^uploads\/[\da-f-]+$/.test(path) && req.method === 'PUT';
     if (identity.device && !captureOnly) throw logError('capture_only_token', 403);
-    const ownedCapture = id => {
-      const row = store.capture(identity.ownerId, id);
+    const ownedCapture = async id => {
+      const row = await store.capture(identity.ownerId, id);
       if (!row) throw logError('not_found', 404);
       requireLogTrip(identity, row.tripId);
       return row;
     };
     if (path === 'session' && req.method === 'GET') return send(200, { ownerId: identity.ownerId, trips: identity.trips, sandbox: !env.VERCEL, integrations: { notion: false, mealNote: false, placeNotes: false, ai: false } });
-    if (path === 'session' && req.method === 'DELETE') { store.put('session', identity.ownerId, identity.sessionHash, { expiresAt: 0 }); cookie('', 0); return send(200, { signedOut: true }); }
+    if (path === 'session' && req.method === 'DELETE') { await store.put('session', identity.ownerId, identity.sessionHash, { expiresAt: 0 }); cookie('', 0); return send(200, { signedOut: true }); }
     if (path === 'devices' && req.method === 'POST') {
       const data = await jsonBody(req);
       if (!Array.isArray(data.trips) || data.trips.some(id => !identity.trips.includes(id)) || typeof data.label !== 'string' || !data.label.trim() || data.label.length > 100) throw logError('invalid_device');
       const token = secretToken(), device = { id: crypto.randomUUID(), label: data.label, trips: [...new Set(data.trips)], expiresAt: Date.now() + 30 * 86400_000, revoked: false };
-      store.put('device', identity.ownerId, digest(token), device);
-      store.put('device-key', identity.ownerId, device.id, { id: device.id, hash: digest(token) });
+      await store.batch([{ kind: 'device', owner: identity.ownerId, id: digest(token), value: device }, { kind: 'device-key', owner: identity.ownerId, id: device.id, value: { id: device.id, hash: digest(token) } }]);
       return send(201, { ...publicDevice(device), token });
     }
-    if (path === 'devices' && req.method === 'GET') return send(200, { devices: store.list('device', identity.ownerId).map(publicDevice) });
+    if (path === 'devices' && req.method === 'GET') return send(200, { devices: (await store.list('device', identity.ownerId)).map(publicDevice) });
     if (/^devices\/[\da-f-]+$/.test(path) && req.method === 'DELETE') {
       const id = path.split('/')[1];
-      const devices = store.list('device', identity.ownerId), hashes = devices.filter(d => d.id === id);
-      if (!hashes.length) throw logError('not_found', 404);
-      // Token hashes are intentionally never returned by list APIs.
-      store.transaction(() => { for (const entry of store.list('device-key', identity.ownerId).filter(d => d.id === id)) store.put('device', identity.ownerId, entry.hash, { ...hashes[0], revoked: true }); });
+      const key = await store.get('device-key', identity.ownerId, id);
+      const device = key && await store.get('device', identity.ownerId, key.hash);
+      if (!device) throw logError('not_found', 404);
+      await store.put('device', identity.ownerId, key.hash, { ...device, revoked: true });
       return send(200, { revoked: true });
     }
     if (path === 'captures' && req.method === 'POST') {
       const payload = validateCapture(await jsonBody(req)); requireLogTrip(identity, payload.tripId);
       if (req.headers['idempotency-key'] !== payload.captureId) throw logError('idempotency_key_required');
-      if (!store.rate(`capture:${identity.ownerId}`, 300)) throw logError('capture_rate_limited', 429);
-      const result = store.create(identity.ownerId, payload);
+      if (!(await store.rate(`capture:${identity.ownerId}`, 300))) throw logError('capture_rate_limited', 429);
+      const result = await store.create(identity.ownerId, payload);
       return send(result.duplicate ? 200 : 201, { captureId: payload.captureId, transportState: 'server_saved', duplicate: result.duplicate, revision: result.row.revision, receivedAtUtc: result.row.receivedAtUtc });
     }
     if (path === 'inbox' && req.method === 'GET') {
       const trip = url.searchParams.get('tripId'), cursor = url.searchParams.get('cursor');
       if (trip && !UUID.test(trip) || cursor && !UUID.test(cursor)) throw logError('invalid_filter');
       if (trip) requireLogTrip(identity, trip);
-      const rows = store.list('capture', identity.ownerId).filter(r => !r.deletedAt && (r.tripId === null || identity.trips.includes(r.tripId)) && (!trip || r.tripId === trip) && (!cursor || r.captureId > cursor));
-      const page = rows.slice(0, 50).map(r => ownedCapture(r.captureId));
-      return send(200, { items: page, nextCursor: rows.length > 50 ? page.at(-1).captureId : null });
+      const rows = (await store.list('capture', identity.ownerId)).filter(r => !r.deletedAt && (r.tripId === null || identity.trips.includes(r.tripId)) && (!trip || r.tripId === trip) && (!cursor || r.captureId > cursor));
+      const scanned = rows.slice(0, 50);
+      const page = (await Promise.all(scanned.map(r => store.capture(identity.ownerId, r.captureId)))).filter(r => r && (r.tripId === null || identity.trips.includes(r.tripId)) && (!trip || r.tripId === trip));
+      return send(200, { items: page, nextCursor: rows.length > 50 ? scanned.at(-1).captureId : null });
     }
     if (path === 'daily-review' && req.method === 'GET') {
       const trip = url.searchParams.get('tripId') || null; requireLogTrip(identity, trip);
-      const rows = store.list('capture', identity.ownerId).filter(r => !r.deletedAt && r.tripId === trip).map(r => ownedCapture(r.captureId));
+      const rows = (await Promise.all((await store.list('capture', identity.ownerId)).filter(r => !r.deletedAt && r.tripId === trip).map(r => store.capture(identity.ownerId, r.captureId)))).filter(Boolean);
       return send(200, dailyReview(rows, trip, url.searchParams.get('localDate')));
     }
     if (['uploads/init', 'uploads/complete'].includes(path) && req.method === 'POST') {
-      const data = await jsonBody(req), row = ownedCapture(data.captureId);
+      const data = await jsonBody(req), row = await ownedCapture(data.captureId);
       if (!UUID.test(data.attachmentId) || !row.attachmentIds.includes(data.attachmentId)) throw logError('attachment_forbidden', 403);
-      const old = store.get('attachment', identity.ownerId, data.attachmentId);
       if (path.endsWith('init')) {
         if (!LOG_MIMES.includes(data.mimeType) || !Number.isInteger(data.byteSize) || data.byteSize <= 0 || data.byteSize > MAX_ATTACHMENT_BYTES || !/^[\da-f]{64}$/.test(data.sha256) || typeof data.originalName !== 'string' || data.originalName.length > 200) throw logError('invalid_file');
         const metadata = { attachmentId: data.attachmentId, captureId: row.captureId, mimeType: data.mimeType, byteSize: data.byteSize, sha256: data.sha256, originalName: data.originalName, uploadState: 'pending' };
-        if (old && (old.captureId !== row.captureId || old.sha256 !== data.sha256 || old.byteSize !== data.byteSize || old.mimeType !== data.mimeType)) throw logError('attachment_conflict', 409);
-        if (!old) store.put('attachment', identity.ownerId, data.attachmentId, metadata);
-        return send(200, { attachmentId: data.attachmentId, uploadState: old?.uploadState || 'pending', uploadPath: `/api/travel-log/uploads/${data.attachmentId}` });
+        const item = await store.initAttachment(identity.ownerId, metadata);
+        return send(200, { attachmentId: data.attachmentId, uploadState: item.uploadState, uploadPath: `/api/travel-log/uploads/${data.attachmentId}` });
       }
-      if (!old || !store.bytes(identity.ownerId, data.attachmentId)) throw logError('attachment_missing', 409);
-      store.put('attachment', identity.ownerId, data.attachmentId, { ...old, uploadState: 'complete' });
+      await store.completeAttachment(identity.ownerId, data.attachmentId);
       return send(200, { attachmentId: data.attachmentId, uploadState: 'complete' });
     }
     if (/^uploads\/[\da-f-]+$/.test(path) && ['PUT', 'GET'].includes(req.method)) {
-      const id = path.split('/')[1], item = store.get('attachment', identity.ownerId, id);
-      if (!item) throw logError('not_found', 404); ownedCapture(item.captureId);
+      const id = path.split('/')[1], item = await store.get('attachment', identity.ownerId, id);
+      if (!item) throw logError('not_found', 404); await ownedCapture(item.captureId);
       if (req.method === 'GET') {
         if (item.uploadState !== 'complete') throw logError('attachment_missing', 409);
-        const data = store.bytes(identity.ownerId, id);
+        const data = await store.bytes(identity.ownerId, id);
         if (!data) throw logError('attachment_missing', 409);
         res.statusCode = 200; res.setHeader('Content-Type', 'application/octet-stream'); res.setHeader('Content-Disposition', 'attachment; filename="travel-original"'); return res.end(data);
       }
       if (req.headers['content-type'] !== item.mimeType) throw logError('invalid_file', 415);
       const bytes = await bodyBytes(req, MAX_ATTACHMENT_BYTES);
       if (bytes.length !== item.byteSize || digest(bytes) !== item.sha256 || !fileMatches(bytes, item.mimeType)) throw logError('file_verification_failed');
-      store.put('attachment', identity.ownerId, id, { ...item, uploadState: 'staged' }, bytes);
+      await store.stageAttachment(identity.ownerId, id, item, bytes);
       return send(200, { attachmentId: id, uploadState: 'staged' });
     }
     const match = path.match(/^captures\/([\da-f-]+)(?:\/(approve|analyze|retry))?$/);
     if (match && UUID.test(match[1])) {
-      const row = ownedCapture(match[1]);
+      const row = await ownedCapture(match[1]);
       if (!match[2] && req.method === 'GET') return send(200, row);
       if (!match[2] && req.method === 'PATCH') {
         const data = await jsonBody(req), allowed = ['revision', 'rawText', 'place', 'tripId', 'occurredAtUtc', 'occurredEndAtUtc', 'localDate', 'timeZone', 'offsetMinutes', 'timePrecision', 'timeEvidence', 'reviewState', 'fieldEvidence'];
@@ -152,36 +152,36 @@ export async function handleTravelLog(req, res, env = process.env, { store: supp
         const { revision, fieldEvidence, reviewState, ...change } = data;
         if (fieldEvidence && (typeof fieldEvidence !== 'object' || Array.isArray(fieldEvidence) || Object.entries(fieldEvidence).some(([key, e]) => !['amount', 'currency', 'transactionId', 'paymentChannel', 'fundingMethod', 'financialKind', 'originalCaptureId', 'orderCaptureId', 'paidKrw', 'consumed', 'visitConfirmed', 'placeId', 'mealRecordId', 'visitMode'].includes(key) || !e || !['confirmed', 'estimated', 'unknown'].includes(e.confidenceStatus) || !['user', 'receipt', 'inferred'].includes(e.evidenceType) || !['string', 'boolean', 'number'].includes(typeof e.value) && e.value !== null))) throw logError('invalid_evidence');
         const payload = validateCapture({ ...capturePayload(row), ...change }); requireLogTrip(identity, payload.tripId);
-        const evidence = fieldEvidence && Object.fromEntries(Object.entries(fieldEvidence).map(([key, e]) => {
+        const evidence = fieldEvidence && Object.fromEntries(await Promise.all(Object.entries(fieldEvidence).map(async ([key, e]) => {
           if (e.sourceAttachmentId && !row.attachments.some(a => a.attachmentId === e.sourceAttachmentId && a.uploadState === 'complete')) throw logError('evidence_forbidden', 403);
           if (e.sourceRecordId && !UUID.test(e.sourceRecordId)) throw logError('invalid_evidence');
           if (key === 'financialKind' && e.value !== null && !['order', 'payment', 'refund', 'transfer'].includes(e.value)) throw logError('invalid_evidence');
           if (['originalCaptureId', 'orderCaptureId'].includes(key) && e.value !== null) {
-            const linked = UUID.test(e.value) && store.capture(identity.ownerId, e.value);
+            const linked = UUID.test(e.value) && await store.capture(identity.ownerId, e.value);
             if (!linked || linked.deletedAt || linked.captureId === row.captureId || linked.tripId !== payload.tripId) throw logError('linked_capture_unavailable', 403);
           }
           if (typeof e.value === 'string' && e.value.length > 1000 || typeof e.value === 'number' && !Number.isFinite(e.value)) throw logError('invalid_evidence');
           return [key, { value: e.value, confidenceStatus: e.confidenceStatus, evidenceType: e.evidenceType,
             sourceAttachmentId: e.sourceAttachmentId || null, sourceRecordId: e.sourceRecordId || null,
             reviewedBy: identity.ownerId, reviewedAt: new Date().toISOString() }];
-        }));
-        return send(200, store.patch(identity.ownerId, row.captureId, revision, { ...Object.fromEntries(Object.keys(change).map(key => [key, payload[key]])), ...(evidence && { fieldEvidence: evidence }), ...(reviewState && { reviewState }) }));
+        })));
+        return send(200, await store.patch(identity.ownerId, row.captureId, revision, { ...Object.fromEntries(Object.keys(change).map(key => [key, payload[key]])), ...(evidence && { fieldEvidence: evidence }), ...(reviewState && { reviewState }) }));
       }
       if (!match[2] && req.method === 'DELETE') {
         const data = await jsonBody(req);
         if (data.confirmCaptureId !== row.captureId) throw logError('delete_confirmation_required');
-        store.patch(identity.ownerId, row.captureId, data.revision, { deletedAt: new Date().toISOString() });
+        await store.patch(identity.ownerId, row.captureId, data.revision, { deletedAt: new Date().toISOString() });
         return send(200, { archived: true, finalRecordsChanged: false });
       }
       if (match[2] === 'approve' && req.method === 'POST') {
         const data = await jsonBody(req);
         if (data.revision !== row.revision) throw logError('revision_conflict', 409);
         if (data.dryRun !== true) throw logError('integration_setup_required', 503);
-        const existing = store.list('capture', identity.ownerId).filter(r => !r.deletedAt && r.tripId === row.tripId);
+        const existing = (await store.list('capture', identity.ownerId)).filter(r => !r.deletedAt && r.tripId === row.tripId);
         return send(200, { mode: 'dry_run', applied: false, ...planLogTargets(row, data.targets, existing), duplicateCandidates: duplicateLogCandidates(row, existing) });
       }
       if (['analyze', 'retry'].includes(match[2]) && req.method === 'POST') throw logError('integration_setup_required', 503);
     }
     throw logError('method_or_route_unavailable', 405);
-  } catch (error) { return send(error.status || 500, { error: error.code || 'travel_log_unavailable' }); }
+  } catch (error) { const known = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599; return send(known ? error.status : 503, { error: known && /^[a-z_]+$/.test(error.code || '') ? error.code : 'travel_log_unavailable' }); }
 }

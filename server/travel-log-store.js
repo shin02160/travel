@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { logError } from '../src/quickLogModel.js';
+import { claimLogOperation } from './travel-log-operation.js';
 
 export const stableJSON = value => JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
 export const digest = value => createHash('sha256').update(typeof value === 'string' || Buffer.isBuffer(value) ? value : stableJSON(value)).digest('hex');
@@ -27,6 +28,38 @@ export function sqliteLogStore(filename = ':memory:') {
   };
   return {
     get, put, list, transaction, capture,
+    batch(entries) { return transaction(() => { for (const e of entries) put(e.kind, e.owner, e.id, e.value); }); },
+    claimOperation(owner, seed, now, leaseMs) { return transaction(() => { const row = claimLogOperation(get('operation', owner, seed.operationId), seed, now, leaseMs); put('operation', owner, seed.operationId, row); return row; }); },
+    finishOperation(owner, entry, mapping = null) {
+      return transaction(() => {
+        const current = get('operation', owner, entry.operationId);
+        if (current?.claimToken !== entry.claimToken || current.state !== 'running') throw logError('operation_lease_lost', 409);
+        if (mapping) put('mapping', owner, mapping.key, { id: mapping.id });
+        put('operation', owner, entry.operationId, entry); return entry;
+      });
+    },
+    initAttachment(owner, item) {
+      return transaction(() => {
+        const old = get('attachment', owner, item.attachmentId);
+        if (old && ['captureId', 'sha256', 'byteSize', 'mimeType'].some(k => old[k] !== item[k])) throw logError('attachment_conflict', 409);
+        if (!old) put('attachment', owner, item.attachmentId, item);
+        return old || item;
+      });
+    },
+    stageAttachment(owner, id, expected, bytes) {
+      return transaction(() => {
+        const item = get('attachment', owner, id);
+        if (!item || ['captureId', 'sha256', 'byteSize', 'mimeType'].some(k => item[k] !== expected[k])) throw logError('attachment_conflict', 409);
+        if (item.uploadState !== 'complete') put('attachment', owner, id, { ...item, uploadState: 'staged' }, bytes);
+      });
+    },
+    completeAttachment(owner, id) {
+      return transaction(() => {
+        const item = get('attachment', owner, id);
+        if (!item || !db.prepare('SELECT bytes FROM log_records WHERE kind=? AND owner=? AND id=?').get('attachment', owner, id)?.bytes) throw logError('attachment_missing', 409);
+        put('attachment', owner, id, { ...item, uploadState: 'complete' });
+      });
+    },
     create(owner, payload) {
       return transaction(() => {
         const old = get('capture', owner, payload.captureId), hash = digest(payload);
@@ -57,7 +90,11 @@ export function sqliteLogStore(filename = ':memory:') {
 }
 
 const instances = new Map();
-export function configuredLogStore(env) {
+export async function configuredLogStore(env) {
+  if (env.TRAVEL_LOG_STORE === 'postgres') {
+    const { configuredPostgresLogStore } = await import('./travel-log-postgres.js');
+    return configuredPostgresLogStore(env);
+  }
   if (env.VERCEL || env.NODE_ENV === 'production' || env.TRAVEL_LOG_STORE !== 'sqlite' || env.TRAVEL_LOG_LOCAL_SANDBOX !== 'true') return null;
   const filename = resolve(env.TRAVEL_LOG_SQLITE_PATH || '.travel-log-dev/inbox.sqlite');
   if (!instances.has(filename)) instances.set(filename, sqliteLogStore(filename));

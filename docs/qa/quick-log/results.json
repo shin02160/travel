@@ -39,7 +39,7 @@
   },
   "regression": {
     "menuSelection": 201,
-    "unitAndApi": 254,
+    "unitAndApi": 262,
     "productionDataUsed": false,
     "deployed": false
   },
@@ -102,5 +102,47 @@
     "environment": "native browser IndexedDB + WebCrypto, synthetic backup only"
   },
   "recoveryVerifiedOn": "2026-12-10 Asia/Seoul",
-  "deployedRecoveryChanges": false
+  "deployedRecoveryChanges": false,
+  "postgresBrowser": {
+    "passed": 27,
+    "checks": [
+      "TQL041 separate owner login gate",
+      "TQL001 unique active trip selected",
+      "TQL004 actual local save precedes delayed API",
+      "TQL005 double click creates one record",
+      "TQL004 captured click instant retained",
+      "TQL006 missing location does not prevent capture",
+      "TQL008 open meal explicit choice",
+      "TQL007 meal start/end pair closes session",
+      "TQL014 offline transaction succeeds",
+      "TQL041 local plaintext hidden while vault locked",
+      "TQL015 cached shell + encrypted vault survives offline reload",
+      "TQL041 IndexedDB contains sealed records, no raw note",
+      "TQL011/014 original image + metadata transaction saved offline",
+      "TQL016 storage failure keeps draft, no success toast",
+      "TQL015/017 offline replay produces exactly one original",
+      "TQL019 inbox received records visible",
+      "TQL011/052 original file hash/type and completion verified by real API",
+      "TQL020 manual field confirmation retains value and provenance",
+      "TQL022 financial review shows confirmed payment without changing expenses",
+      "TQL019 deferred filter and count preserved",
+      "TQL049 no horizontal overflow 320",
+      "TQL049 no horizontal overflow 375",
+      "TQL049 no horizontal overflow 430",
+      "TQL049 no horizontal overflow 1440",
+      "TQL049 quick tile is 72px or taller",
+      "TQL003 completed trip requires explicit past-date mode",
+      "No React render errors"
+    ],
+    "errors": [],
+    "serverRecords": 5,
+    "environment": "local API / local PostgreSQL engine (PGlite) / synthetic fixtures only"
+  },
+  "postgresStore": {
+    "tests": 8,
+    "engine": "local PGlite PostgreSQL; single serialized connection",
+    "hostedConnectionTested": false,
+    "migrationAppliedToCloud": false,
+    "productionEnabled": false
+  }
 }

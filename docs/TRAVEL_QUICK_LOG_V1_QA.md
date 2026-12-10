@@ -53,8 +53,8 @@
 | TQL-047 | P | 공유 원본 저장 PoC만 제공. 복수 파일 자동 upload·권한 거부 실기기 미검증 |
 | TQL-048 | N | Watch 미구현 |
 | TQL-049 | P | 320/375/430/1440px 가로 넘침 없음·72px 이상 타일·기본 label. 확대/VoiceOver 실기기 미검증 |
-| TQL-050 | L/U | 기존 테스트232+신규13 통과, OFF 빌드·메뉴 회귀201 통과. 실제 운영 데이터 재검증 안 함 |
-| TQL-051 | U | 작업 원장 lease·재조회·제한 재시도 가짜 adapter. 운영 queue/AI/Notion429 통합 미검증 |
+| TQL-050 | L/U | 전체262 테스트, OFF/ON build 및 PostgreSQL 브라우저27 통과. 메뉴201은 초기 단계 증거 보존. 실제 운영 Quick Log 데이터 검증 안 함 |
+| TQL-051 | U | SQLite/PostgreSQL 원장 lease·만료 작업자 덮어쓰기 차단·재조회·제한 재시도 검증. 외부 adapter는 가짜, 운영 queue/AI/Notion429 통합 미검증 |
 | TQL-052 | L/U | hash/type·private read·complete 이전 미완료 유지. 실제 외부 재조회 미검증 |
 | TQL-053 | P | confirmCaptureId soft archive API만 구현. 원본 물리 삭제/보존 UI·외부 최종 기록 수정 미구현 |
 

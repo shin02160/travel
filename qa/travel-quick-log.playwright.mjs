@@ -118,6 +118,7 @@ async page => {
   await arrival.click(); await root.getByRole('alert').filter({ hasText: '과거 기록 보완' }).waitFor();
   check(true, 'TQL003 completed trip requires explicit past-date mode');
   check(errors.length === 0, 'No React render errors');
+  const info = await page.request.get('http://127.0.0.1:5197/__qa/info').then(r => r.json());
   await context.close();
-  return { passed: checks.length, checks, errors, serverRecords: data.items.length, environment: 'local API / SQLite memory / synthetic fixtures only' };
+  return { passed: checks.length, checks, errors, serverRecords: data.items.length, environment: `local API / ${info.adapter} / synthetic fixtures only` };
 }
